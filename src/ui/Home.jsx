@@ -9,6 +9,8 @@ import { useUi } from './context.jsx';
 import { useGcal } from './useGcal.js';
 import { splitConflict } from '../lib/conflict.js';
 import { Btn, Motto, Symbol, TodoTitle, studentName } from './bits.jsx';
+import { OriginMark } from './OriginMark.jsx';
+import { plainMemo } from '../lib/origin.js';
 import { ClayMark } from './ClayMark.jsx';
 import { ReasonSheet } from './Attend.jsx';
 import { allLengths, allStarts, isLocked, lastPeriod, skipPeriods, withUsedCount, workCardOff } from '../lib/periodLocal.js';
@@ -20,7 +22,8 @@ import { TodoEditSheet } from './TodoEditSheet.jsx';
 import { tableForDateWithLocal } from '../lib/semester.js';
 import { recentSummary } from '../lib/foldSummary.js';
 import { FoldCard } from './Fold.jsx';
-import { MealCard } from './MealCard.jsx';
+import { MealButton, MealCard } from './MealCard.jsx';
+import { AllergyBanner } from './StudentCard.jsx';
 import { pickHomeTip } from '../lib/homeTips.js';
 import { StorageNotice } from './StorageNotice.jsx';
 import { HomeLinks } from './EduLinks.jsx';
@@ -129,6 +132,7 @@ export function Home() {
         <>
         {/* G1 시안 B: 자료 저장·보호 안내는 오늘 화면 맨 위 접는 카드입니다(칸 배치 grid 밖). */}
         <StorageNotice />
+        <AllergyBanner />
         <div className={timer || setup ? 'home-grid has-leave' : 'home-grid'}>
             <section className="hero home-hero">
                 {todayRest.off ? (
@@ -138,6 +142,7 @@ export function Home() {
                             <div className="hero-actions">
                                 <Btn className="hero-action" onClick={() => go(`#/attend/${clock.ymd}`)}>출결 보기</Btn>
                                 <Btn className="hero-action" onClick={() => go('#/homework')}>과제 체크</Btn>
+                                <MealButton className="hero-action" notes={joined(data, 'notes')} today={clock.ymd} />
                             </div>
                         </div>
                         <h2 className="title-font font-display" style={{ fontSize: 26, lineHeight: '34px', margin: '14px 0 8px' }}>{todayRest.label === '휴일' ? '휴일' : todayRest.label}</h2>
@@ -155,6 +160,7 @@ export function Home() {
                             <div className="hero-actions">
                                 <Btn className="hero-action" onClick={() => go(`#/attend/${clock.ymd}`)}>{checked ? '출결 고치기' : '출결 하기'}</Btn>
                                 <Btn className="hero-action" onClick={() => go('#/homework')}>과제 체크</Btn>
+                                <MealButton className="hero-action" notes={joined(data, 'notes')} today={clock.ymd} />
                             </div>
                         </div>
                         <h2 className="title-font font-display" style={{ fontSize: 26, lineHeight: '34px', margin: '14px 0 8px' }}>{count ? `오늘 우리 반 ${count}명` : '우리 반 이름을 적어 주세요'}</h2>
@@ -204,7 +210,7 @@ export function Home() {
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
                     {todos.slice(0, 3).map((row) => (
                         <Btn key={row.id} className="home-line" data-home-todo="1" aria-label={`할 일 자세히: ${splitConflict(row.title).conflict ? `충돌 사본, ${splitConflict(row.title).title}` : row.title}`} onClick={() => setDetail({ kind: 'todo', id: row.id })}>
-                            <TodoTitle className="home-line-text" lead={`${row.done ? '☑' : '☐'} `} title={row.title} />
+                            <TodoTitle className="home-line-text" lead={`${row.done ? '☑' : '☐'} `} mark={<OriginMark row={row} />} title={row.title} />
                             {row.of ? <span className="muted num" style={{ flex: 'none' }}>{row.of}명 중 {row.got}명</span> : <span className={`num${row.due ? ' todo-due' : ' muted'}`} style={{ flex: 'none' }}>{row.due ? dueLabel(row.due, clock.ymd) : ''}</span>}
                         </Btn>
                     ))}
@@ -225,7 +231,7 @@ export function Home() {
                     {events.slice(0, 3).map((row) => (
                         <Btn key={row.id} className="home-event-line" data-home-event="1" aria-label={`일정 자세히: ${row.title}`} onClick={() => setDetail({ kind: 'event', id: row.id })}>
                             <strong className="clip2">{row.end && row.end > row.date ? `${Number(row.date.slice(5, 7))}/${Number(row.date.slice(8))}~${Number(row.end.slice(5, 7))}/${Number(row.end.slice(8))}` : `${weekdayKo(row.date)} ${Number(row.date.slice(5, 7))}/${Number(row.date.slice(8))}`} · {row.endTime ? `${eventClock(row)} ` : ''}{row.title}</strong>
-                            {row.memo && <p className="muted clip2" style={{ margin: '2px 0 0' }}>{row.memo}</p>}
+                            {plainMemo(row.memo, row) && <p className="muted clip2" style={{ margin: '2px 0 0' }}>{plainMemo(row.memo, row)}</p>}
                         </Btn>
                     ))}
                     {googleWeek.map((row) => (

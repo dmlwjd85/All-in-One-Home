@@ -13,23 +13,36 @@ export const HOTKEY_ACTIONS = [
     { id: 'plus', label: '쨈 빠른 입력', group: '동작', fallback: '/', legacy: '/' },
     { id: 'help', label: '단축키 목록', group: '동작', fallback: '?', legacy: '?' },
     { id: 'search', label: '찾기', group: '동작', fallback: 'f' },
-    { id: 'today', label: '오늘', group: '이동', fallback: 't' },
-    { id: 'attend', label: '출결', group: '이동', fallback: 'a' },
-    { id: 'homework', label: '과제 체크', group: '이동', fallback: '' },
-    { id: 'schedule', label: '일정', group: '이동', fallback: 's' },
-    { id: 'todo', label: '할 일·메모', group: '이동', fallback: 'd' },
-    { id: 'minutesList', label: '회의록', group: '이동', fallback: 'm' },
-    { id: 'notice', label: '알림장', group: '이동', fallback: '' },
-    { id: 'students', label: '학생 기록', group: '이동', fallback: '' },
-    { id: 'neis', label: '나이스 모아 보기', group: '이동', fallback: '' },
-    { id: 'settings', label: '설정', group: '이동', fallback: '' },
+    { id: 'brief', label: '오늘 브리핑', group: '동작', fallback: 'b' },
+    { id: 'today', label: '오늘', group: '이동', fallback: 't', href: '#/today' },
+    { id: 'attend', label: '출결', group: '이동', fallback: 'a', href: '#/attend' },
+    { id: 'homework', label: '과제 체크', group: '이동', fallback: '', href: '#/homework' },
+    { id: 'schedule', label: '일정', group: '이동', fallback: 's', href: '#/schedule' },
+    { id: 'todo', label: '할 일·메모', group: '이동', fallback: 'd', href: '#/todo' },
+    { id: 'minutesList', label: '회의록', group: '이동', fallback: 'm', href: '#/minutes' },
+    { id: 'notice', label: '알림장', group: '이동', fallback: '', href: '#/notice' },
+    { id: 'students', label: '학생 기록', group: '이동', fallback: '', href: '#/students' },
+    { id: 'neis', label: '나이스 모아 보기', group: '이동', fallback: '', href: '#/students/neis' },
+    { id: 'tools', label: '수업 도구', group: '이동', fallback: 'c', href: '#/tools' },
+    { id: 'settings', label: '설정', group: '이동', fallback: '', href: '#/settings' },
     { id: 'quick:상담', label: '상담 적기', group: '자주 쓰는 일', fallback: '' },
     { id: 'quick:할 일', label: '할 일 적기', group: '자주 쓰는 일', fallback: '' },
     { id: 'quick:일정', label: '일정 적기', group: '자주 쓰는 일', fallback: '' },
     { id: 'memo', label: '메모 적기', group: '자주 쓰는 일', fallback: 'n' },
     { id: 'message', label: '메시지 붙여넣기', group: '자주 쓰는 일', fallback: '' },
     { id: 'minutes', label: '회의록 적기', group: '자주 쓰는 일', fallback: '' },
+    { id: 'tool:timer', label: '타이머', group: '수업 도구', fallback: '1', href: '#/tools/timer' },
+    { id: 'tool:lottery', label: '제비뽑기', group: '수업 도구', fallback: '2', href: '#/tools/lottery' },
+    { id: 'tool:wheel', label: '돌림판', group: '수업 도구', fallback: '3', href: '#/tools/wheel' },
+    { id: 'tool:vote', label: '학급투표', group: '수업 도구', fallback: '4', href: '#/tools/vote' },
+    { id: 'tool:board', label: '판서', group: '수업 도구', fallback: '5', href: '#/tools/board' },
 ];
+
+/* 규칙: 메뉴(ui/menu.js MENU)에 화면을 하나 더하면 여기 '이동' 묶음에도 같은 이름·주소로 하나 더합니다.
+   하단 탭에 고를 수 있는 화면(ui/tabSlots.js TAB_POOL)도 모두 단축키가 있어야 합니다. 검사(check:quality)가 지킵니다.
+   기본 키(fallback)는 새로 설치했거나 「기본값으로 되돌리기」를 누른 기기에 쓰입니다. 선생님이 저장해 둔 키는 바꾸지 않습니다:
+   저장값에 있는 칸(비워 둔 칸 포함)은 그대로이고, 저장값에 없는 새 칸에만 기본 키가 들어가며, 그 키가 선생님 키와 겹치면 비워 둡니다.
+   수업 도구 기본 키: C 수업 도구, 1 타이머 · 2 제비뽑기 · 3 돌림판 · 4 학급투표 · 5 판서. */
 
 const LABELS = {
     ArrowUp: '위',

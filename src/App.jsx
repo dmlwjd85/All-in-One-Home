@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rosterView } from './lib/roster.js';
 import { boot, flushCloud, joined, refreshFromCloud, snapshot, subscribe, subscribeStorageIssue, undo, saveTip } from './lib/db.js';
 import { finishUndoToast } from './ui/undoToast.js';
@@ -14,7 +14,7 @@ import { watchAuth } from './lib/cloud.js';
 import { setAuth } from './lib/db.js';
 import { cloudReady, signOutFirebase } from './firebase.js';
 import { Ui, useUi } from './ui/context.jsx';
-import { Btn, IconMenu, IconMoon, IconSearch, IconSettings, IconSun, IconWidgets, Motto, Symbol } from './ui/bits.jsx';
+import { Btn, IconMenu, IconSearch, IconSettings, IconWidgets, Motto, Symbol } from './ui/bits.jsx';
 import { playFoilPop } from './ui/sealBurst.js';
 import { bloomQuickBar, guardCupBurst, playCupGhost, resetQuickLayer } from './ui/cupBurst.js';
 import { QuickBar } from './ui/QuickBar.jsx';
@@ -23,6 +23,8 @@ import { applyStoredFont } from './ui/fontpick.js';
 import { isKbVoice, keySoundEnabled, keySoundNoticePending, keyVoiceId, loadKbVoice, playKey, pressTarget, rememberKeySoundNotice, setKeySound, subscribeKeyPrefs, unlockKeyAudio } from './ui/keyfeel.js';
 import { jamFeelEnabled, pressDown, pressUp } from './ui/pressFeel.js';
 import { applyStoredKbTheme } from './ui/kbtheme.js';
+import { applyStoredSkin } from './ui/skin.js';
+import { SkinDeco } from './ui/SkinDeco.jsx';
 import { TYPE_SOUND_SHOWN, noteCompositionEnd, noteCompositionStart, noteCompositionUpdate, noteTypeInput, noteTypeKey, playTypeSound } from './ui/typesound.js';
 import { HOTKEY_ACTIONS, defaultHotkeyRows, hotkeyLabel, kokHotkeyHint, loadHotkeys, matchHotkey, modalOpen, seedHotkeys } from './ui/hotkeys.js';
 import { Minutes } from './ui/Minutes.jsx';
@@ -35,6 +37,9 @@ import { readWidgetMode, writeWidgetMode } from './lib/widgets.js';
 import { SideLinks } from './ui/EduLinks.jsx';
 import { PlusSheet } from './ui/PlusSheet.jsx';
 import { TodoAlarm } from './ui/TodoAlarm.jsx';
+import { MorningBrief, openBrief } from './ui/MorningBrief.jsx';
+import { TopWeather } from './ui/TopWeather.jsx';
+import { LightSwitch } from './ui/LightSwitch.jsx';
 import { FlowSheet } from './ui/FlowSheet.jsx';
 import { MsgSheet } from './ui/MsgSheet.jsx';
 import { Attend } from './ui/Attend.jsx';
@@ -49,6 +54,9 @@ import { SyncChip } from './ui/SyncChip.jsx';
 import { FuseBar } from './ui/FuseBar.jsx';
 import { migrateFxLevel } from './ui/doneFx.js';
 import { syncAuthKnown } from './lib/syncStatus.js';
+
+/* 수업 도구는 처음 열 때만 받습니다(첫 화면을 가볍게). */
+const ClassTools = lazy(() => import('./ui/ClassTools.jsx'));
 
 export default function App() {
     const [data, setData] = useState(null);
@@ -88,7 +96,7 @@ export default function App() {
     const [hotkeys, setHotkeys] = useState(() => loadHotkeys());
     const toastTimer = useRef(0);
 
-    useEffect(() => { applyStoredFont(); migrateFxLevel(); }, []);
+    useEffect(() => { applyStoredFont(); applyStoredSkin(); migrateFxLevel(); }, []);
     // 다른 기기(웹·태블릿·휴대폰)에서 고친 기록을 앱으로 돌아올 때 다시 받습니다.
     // 실시간 감시가 살아 있으면 숨었다가 다시 보일 때만 30분에 한 번 받고, 창 focus 만으로는 받지 않습니다. 언제 받을지는 db.js 의 fullPullDue가 정합니다.
     useEffect(() => {
@@ -407,6 +415,11 @@ export default function App() {
             setSearch(true);
             return;
         }
+        if (id === 'brief') {
+            closeLayers();
+            openBrief();
+            return;
+        }
         if (id === 'message') {
             closeLayers();
             setMsg(true);
@@ -422,18 +435,9 @@ export default function App() {
             setFlow({ id: 'quick', kind: id.slice(6) });
             return;
         }
-        const href = {
-            today: '#/today',
-            attend: `#/attend/${ymd}`,
-            homework: '#/homework',
-            schedule: '#/schedule',
-            todo: '#/todo',
-            minutesList: '#/minutes',
-            notice: '#/notice',
-            students: '#/students',
-            neis: '#/students/neis',
-            settings: '#/settings',
-        }[id];
+        /* 이동·수업 도구 키는 단축키 목록(ui/hotkeys.js)에 적힌 주소로 갑니다. 출결은 오늘 날짜를 붙입니다. */
+        const target = HOTKEY_ACTIONS.find((action) => action.id === id)?.href || '';
+        const href = target ? menuTarget(target, ymd) : '';
         if (!href) return;
         closeLayers();
         go(href);
@@ -665,7 +669,7 @@ export default function App() {
         showToast,
         openQuick: (kind, extra = {}) => setFlow({ id: 'quick', kind: kind || '관찰', ...extra }),
         openFlow: (next) => setFlow(next),
-        openPlus: (opts) => setPlus(opts?.more ? 'more' : true),
+        openPlus: (opts) => setPlus(opts?.meal ? 'meal' : opts?.more ? 'more' : true),
         go,
         openHotkeyHelp: () => setHelp(true),
         route,
@@ -698,6 +702,7 @@ export default function App() {
     if (route.name === 'day') screen = <Day key={route.params.date} />;
     if (route.name === 'legacy') screen = <Legacy />;
     if (route.name === 'minutes') screen = <Minutes />;
+    if (route.name === 'tools') screen = <Suspense fallback={<p className="muted">수업 도구를 여는 중이에요…</p>}><ClassTools /></Suspense>;
 
     const titles = {
         today: [clock.label, `${data.profile.className || '학급을 아직 안 적었어요'} · ${clock.clock}`],
@@ -710,6 +715,7 @@ export default function App() {
         todo: ['할 일·메모', '오늘 할 일부터 보여 드려요'],
         notice: ['알림장', '복사해서 붙여 넣어요'],
         minutes: ['회의록', '저장 버튼으로 남겨요'],
+        tools: ['수업 도구', '타이머·제비뽑기·돌림판·투표·판서'],
         settings: ['설정', '학급, 소리, 단축키, 계정'],
         roster: ['명단', '번호에 이름을 적어 주세요'],
         day: ['그날의 일지', '나이스에 넣기 전에 이 날을 훑어 보세요'],
@@ -724,6 +730,7 @@ export default function App() {
     return (
         <Ui.Provider value={ui}>
             <div className="app-bg app-frame" data-ready="1">
+                <SkinDeco />
                 <FuseBar />
                 <aside className="side">
                     <div className="side-brand">
@@ -744,7 +751,8 @@ export default function App() {
                                 </Btn>
                             );
                         })}
-                        {HOTKEY_ACTIONS.filter((action) => action.group !== '이동' && hotkeys[action.id]).map((action) => {
+                        {/* 수업 도구 다섯 가지는 「수업 도구」 화면에 있으니 옆 메뉴에 또 늘어놓지 않습니다(스크롤 줄이기). 키는 그대로 작동합니다. */}
+                        {HOTKEY_ACTIONS.filter((action) => action.group !== '이동' && action.group !== '수업 도구' && hotkeys[action.id]).map((action) => {
                             const key = hotkeyLabel(hotkeys[action.id]);
                             return (
                                 <Btn key={action.id} block className="chip" aria-label={`${action.label}, 단축키 ${key}`} onClick={() => runHotkey(action.id)}>
@@ -765,10 +773,11 @@ export default function App() {
                             <Btn className="icon-btn" aria-label="뒤로" onClick={goBack}>‹</Btn>
                         )}
                         {route.name === 'today' ? (
-                            <div className="date-block">
-                                <span className="kicker">{clock.ymd.slice(0, 4)}년 {Number(clock.ymd.slice(5, 7))}월</span>
+                            <div className="date-block has-weather">
+                                <span className="kicker"><span className="ky">{clock.ymd.slice(0, 4)}년 </span>{Number(clock.ymd.slice(5, 7))}월</span>
                                 <h1 className="title-font date-line"><span>{Number(clock.ymd.slice(8, 10))}일</span><em className={todayRest.off ? 'day-rest-mark' : undefined}>{clock.weekday}요일</em></h1>
                                 <p className="muted">{headingSub}</p>
+                                <TopWeather />
                             </div>
                         ) : (
                             <div className="date-block">
@@ -781,10 +790,10 @@ export default function App() {
                                 <Btn className={showBoard ? 'chip on top-widget-toggle' : 'chip top-widget-toggle'} aria-label={showBoard ? '기본 화면으로 보기' : '위젯 화면으로 보기'} aria-pressed={showBoard ? 'true' : 'false'} data-role="widget-toggle" onClick={() => setBoardOn(writeWidgetMode(!showBoard))}><IconWidgets /><span>{showBoard ? '기본 화면' : '위젯 화면'}</span></Btn>
                             )}
                             <Btn className="icon-btn" aria-label="찾기" onClick={() => setSearch(true)}><IconSearch /></Btn>
-                            <Btn className="icon-btn" aria-label={dark ? '밝게' : '어둡게'} onClick={() => {
+                            <LightSwitch dark={dark} onToggle={() => {
                                 const next = dark ? 'light' : 'dark';
                                 import('./lib/db.js').then(({ patchProfile }) => patchProfile({ theme: next })).catch(() => {});
-                            }}>{dark ? <IconSun /> : <IconMoon />}</Btn>
+                            }} />
                             <Btn className={route.name === 'settings' || route.name === 'roster' ? 'icon-btn is-on' : 'icon-btn'} aria-label={gcalDot ? '설정, 구글 캘린더 다시 연결 필요' : '설정'} aria-pressed={route.name === 'settings' || route.name === 'roster'} onClick={() => go('#/settings')}><IconSettings /><GcalDot gcal={gcalSnap} /></Btn>
                             <Btn className="icon-btn" aria-label="메뉴" onClick={() => setMenu(true)}><IconMenu /></Btn>
                         </div>
@@ -822,9 +831,11 @@ export default function App() {
                 <Btn className="desk-fab foil-fab" aria-label="쨈 빠른 입력 열기" onPointerDown={(event) => pressDown(event.currentTarget)} onPointerUp={(event) => pressUp(event.currentTarget)} onPointerCancel={(event) => pressUp(event.currentTarget)} onKeyDown={(event) => { if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) pressDown(event.currentTarget); }} onKeyUp={(event) => { if (event.key === 'Enter' || event.key === ' ') pressUp(event.currentTarget); }} onClick={(event) => openQuickBar(event)}><JjaemJar /><span className="fab-txt" aria-hidden="true">쨈</span></Btn>
                 <QuickBar open={quickOpen} invite={quickInvite} inputRef={quickInput} dateYmd={quickDate(route.name, route.params?.date)} onClose={closeQuickBar} />
                 <TodoAlarm />
+                <MorningBrief busy={locked || route.name === 'start'} />
                 {plus && (
                     <PlusSheet
                         startMore={plus === 'more'}
+                        startMeal={plus === 'meal'}
                         onClose={() => setPlus(false)}
                         onPick={(action) => {
                             setPlus(false);

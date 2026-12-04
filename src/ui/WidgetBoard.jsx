@@ -1,3 +1,6 @@
+import { mealCodesShown, mealsFromNotes } from '../lib/mealPaste.js';
+import { MealButton, MealLine } from './MealCard.jsx';
+import { AllergyBanner } from './StudentCard.jsx';
 import { useEffect, useState } from 'react';
 import { addDaysYmd, eventClock, monthCells, startOfWeekMon, weekdayKo } from '../lib/date.js';
 import { restInfo } from '../lib/daymark.js';
@@ -10,12 +13,13 @@ import {
     SIZE_LABEL, WIDGETS, dropWidget, eventOn, eventsByDay, moveWidget, nextSize, noticesNear, readWidgetLayout, setWidgetSize,
     titlesByMonth, toggleWidget, upcomingEvents, writeWidgetLayout, yearProgress,
 } from '../lib/widgets.js';
-import { findPlace, loadWeather, readPlace, weatherText, writePlace } from '../lib/weather.js';
+import { WEATHER_PLACE_EVENT, findPlace, loadWeather, readPlace, weatherText, writePlace } from '../lib/weather.js';
 import { toggleTodoFx } from './doneFx.js';
 import { useUi } from './context.jsx';
 import { useGcal } from './useGcal.js';
 import { usePeriodLocal } from './usePeriodLocal.js';
 import { Btn, Field, TodoTitle } from './bits.jsx';
+import { OriginMark } from './OriginMark.jsx';
 import './widgets.css';
 
 const META = Object.fromEntries(WIDGETS.map((w) => [w.id, w]));
@@ -72,9 +76,11 @@ function DayWidget({ data, today, events }) {
                 {todays.slice(0, 3).map((row) => <p key={row.id} className="wb-item clip1">📅 {eventClock(row) ? `${eventClock(row)} ` : ''}{row.title}</p>)}
                 {!todays.length && <p className="wb-item muted">오늘 일정은 없어요</p>}
             </div>
+            <MealLine notes={joined(data, 'notes')} date={today} />
             <div className="wb-actions">
                 <Btn className="chip wb-more" onClick={() => go(`#/attend/${today}`)}>{checked ? `출결 ${marks ? `${marks}명 표시` : '모두 출석'}` : '출결 하기'}</Btn>
                 <Btn className="chip wb-more" onClick={() => go('#/homework')}>과제 체크</Btn>
+                <MealButton className="chip wb-more" notes={joined(data, 'notes')} today={today} />
             </div>
         </>
     );
@@ -89,7 +95,7 @@ function TodoWidget({ data }) {
             <div className="wb-list">
                 {left.slice(0, 5).map((row) => (
                     <Btn key={row.id} className="wb-todo" aria-label={`할 일 끝내기: ${row.title}`} onClick={(event) => toggleTodoFx(row.id, event, { showToast })}>
-                        <TodoTitle className="clip1" lead="☐ " title={row.title} />
+                        <TodoTitle className="clip1" lead="☐ " mark={<OriginMark row={row} />} title={row.title} />
                     </Btn>
                 ))}
                 {!left.length && <p className="wb-item muted">다 끝냈어요</p>}
@@ -116,6 +122,26 @@ function EventsWidget({ today, events }) {
         </>
     );
 }
+/** 급식: 오늘과 다음 급식일 메뉴. 넓은 화면 '오늘'에도 급식이 보이게 합니다. */
+function MealWidget({ data, today }) {
+    const map = mealsFromNotes(joined(data, 'notes'));
+    const days = Object.keys(map).filter((date) => date >= today).sort().slice(0, 2);
+    const codesOn = mealCodesShown(globalThis.localStorage);
+    if (!days.length) {
+        return <p className="wb-item muted" data-role="wb-meal-empty">아직 넣은 급식표가 없어요. 가운데 쨈 버튼 › 「급식표 촬영」이나 「달력·급식 표」로 넣어 주세요.</p>;
+    }
+    return (
+        <div className="wb-list" data-role="wb-meal">
+            {days.map((date) => (
+                <div key={date}>
+                    <p className="wb-sub">{date === today ? '오늘' : `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))} ${weekdayKo(date)}`}</p>
+                    <p className="wb-notice">{map[date].items.map((item) => (codesOn && item.codes ? `${item.name} ${item.codes}` : item.name)).join(' · ')}</p>
+                </div>
+            ))}
+        </div>
+    );
+}
+
 function NoticeWidget({ data, today }) {
     const { go } = useUi();
     const tomorrow = addDaysYmd(today, 1);
@@ -237,6 +263,13 @@ function WeatherWidget() {
     const [state, setState] = useState({ data: null, at: 0, error: '', busy: false });
     const [asking, setAsking] = useState(false);
 
+    /* 맨 위 날씨 칸에서 지역을 바꾸면 위젯도 따라 바뀝니다. */
+    useEffect(() => {
+        const sync = () => setPlace(readPlace());
+        window.addEventListener(WEATHER_PLACE_EVENT, sync);
+        return () => window.removeEventListener(WEATHER_PLACE_EVENT, sync);
+    }, []);
+
     useEffect(() => {
         if (!place) return undefined;
         let alive = true;
@@ -353,6 +386,7 @@ const BODY = {
     year: YearWidget,
     events: EventsWidget,
     notice: NoticeWidget,
+    meal: MealWidget,
 };
 
 const HINT_KEY = 'ssug-gyomu-widget-hint';
@@ -383,6 +417,7 @@ export function WidgetBoard({ onLeave }) {
     }, [editing]);
     return (
         <div className={editing ? 'wb is-editing' : 'wb'} data-screen="widget-board">
+            <AllergyBanner />
             <div className="wb-bar">
                 {editing ? (
                     <>

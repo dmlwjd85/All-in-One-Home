@@ -10,6 +10,7 @@ import { looksLikeCalGrid } from './calGrid.js';
 import { fixMenuName, isKnownMenu } from './hangulFix.js';
 
 export const MEAL_TAG = '급식';
+export const TRAY_SLOTS = ['top1', 'top2', 'top3', 'top4', 'rice', 'soup'];
 export const MEAL_CODE_KEY = 'ssug-gyomu-meal-codes';
 
 export function mealNoteId(year, month) {
@@ -27,7 +28,7 @@ function scrubWords(text) {
     return String(text || '').replace(/알레르기|알러지/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-const LABEL = /^(?:조식|중식|석식|아침|점심|저녁|구분|식단|식단표|메뉴|요일|날짜|일자|급식|비고|학교급식|영양소|영양량)$/;
+const LABEL = /^(?:조식|중식|석식|아침|점심|저녁|구분|식단|식단표|메뉴|요일|날짜|일자|급식|비고|학교급식|영양소|영양량|열량|칼로리|에너지|원산지)$/;
 const NUTRIENT = /단백질|탄수화물|지방|칼슘|철분|비타민|나트륨|영양량|에너지/;
 const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 
@@ -492,7 +493,9 @@ export function encodeMeals(days) {
             const name = scrubWords(item.name);
             if (!name) continue;
             const codes = String(item.codes || '').replace(/[^\d.]/g, '');
-            lines.push(codes ? `${name}|${codes}` : name);
+            /* 셋째 칸은 급식판에서 손으로 정한 자리(rice·soup·top1~4). 옛 판은 앞의 두 칸만 읽습니다. */
+            const slot = TRAY_SLOTS.includes(item.slot) ? item.slot : '';
+            lines.push(slot ? `${name}|${codes}|${slot}` : (codes ? `${name}|${codes}` : name));
         }
         const kcal = String(day.kcal || '').match(/\d{2,4}(?:\.\d)?/);
         if (kcal) lines.push(`kcal ${kcal[0]}`);
@@ -515,8 +518,8 @@ export function decodeMeals(text) {
         if (!cur) continue;
         if (/^kcal\s+(\d+(?:\.\d)?)/.test(trimmed)) { cur.kcal = trimmed.match(/^kcal\s+(\d+(?:\.\d)?)/)[1]; continue; }
         if (/^origin\s+/.test(trimmed)) { cur.origin = trimmed.replace(/^origin\s+/, ''); continue; }
-        const [name, codes] = trimmed.split('|');
-        if (scrubWords(name)) cur.items.push({ name: scrubWords(name), codes: codes || '' });
+        const [name, codes, slot] = trimmed.split('|');
+        if (scrubWords(name)) cur.items.push({ name: scrubWords(name), codes: codes || '', ...(TRAY_SLOTS.includes(slot) ? { slot } : {}) });
     }
     return days.filter((day) => day.items.length);
 }
@@ -546,4 +549,82 @@ export function mealSummary(day) {
     const names = (day?.items || []).map((item) => item.name).filter(Boolean);
     if (!names.length) return '';
     return names.slice(0, 2).join(' · ') + (names.length > 2 ? ` 외 ${names.length - 2}` : '');
+}
+
+/* ───────── 급식판(위 4칸 · 아래 2칸)에 메뉴 놓기 ───────── */
+const TRAY_SOUP = /(국|탕|찌개|찌게|전골|스프|수프|개장|해장국|미소시루)$/;
+const TRAY_NOODLE = /(국수|우동|라면|짜장면|짬뽕|파스타|스파게티|냉면|쫄면|쌀국수)/;
+const TRAY_RICE = /(밥|죽|라이스|리조또|김밥|주먹밥|비빔|덮밥)/;
+const TRAY_KIMCHI = /(김치|깍두기|석박지|섞박지|겉절이|단무지|피클|장아찌|무생채)/;
+
+/** 메뉴 하나가 어느 자리인지: 'rice'(왼쪽 아래) · 'soup'(오른쪽 아래) · 'kimchi'(위 맨 왼쪽) · 'side'(나머지). */
+export function trayKind(name) {
+    const text = String(name || '').replace(/\s+/g, '');
+    if (!text) return 'side';
+    if (TRAY_KIMCHI.test(text) && !/(김치볶음밥|김치찌개|김치찌게|김치국|김치전|김치말이)/.test(text)) return 'kimchi';
+    if (TRAY_NOODLE.test(text)) return 'rice';
+    if (TRAY_SOUP.test(text)) return 'soup';
+    if (TRAY_RICE.test(text) && !/(밥버거|밥전)/.test(text)) return 'rice';
+    return 'side';
+}
+
+/**
+ * 급식판에 놓을 자리. 돌려주는 값: { rice: [..], soup: [..], top: [[..],[..],[..],[..]] }
+ * - 밥류 하나는 왼쪽 아래, 국류 하나는 오른쪽 아래. 둘째 밥·국은 반찬 칸으로 갑니다.
+ * - 위 칸은 김치류부터 왼쪽에서 차례로. 다섯째부터는 가장 적게 든 칸에 덧붙입니다(뒤 칸 먼저).
+ */
+export function mealTray(items) {
+    const rice = [];
+    const soup = [];
+    const kimchi = [];
+    const side = [];
+    const fixed = [[], [], [], []];
+    for (const item of items || []) {
+        if (!item?.name) continue;
+        /* 손으로 정한 자리가 있으면 그 자리가 먼저입니다. */
+        if (item.slot === 'rice') { rice.push(item); continue; }
+        if (item.slot === 'soup') { soup.push(item); continue; }
+        if (/^top[1-4]$/.test(item.slot || '')) { fixed[Number(item.slot.slice(3)) - 1].push(item); continue; }
+        const kind = trayKind(item.name);
+        if (kind === 'rice' && !rice.length) rice.push(item);
+        else if (kind === 'soup' && !soup.length) soup.push(item);
+        else if (kind === 'kimchi') kimchi.push(item);
+        else side.push(item);
+    }
+    const top = fixed;
+    const hand = fixed.some((cell) => cell.length);
+    [...kimchi, ...side].forEach((item, index) => {
+        if (!hand && index < 4) { top[index].push(item); return; }
+        if (hand) {
+            let free = 0;
+            for (let i = 1; i < 4; i += 1) if (top[i].length < top[free].length) free = i;
+            top[free].push(item);
+            return;
+        }
+        let slot = 3;
+        for (let i = 3; i >= 0; i -= 1) if (top[i].length < top[slot].length) slot = i;
+        top[slot].push(item);
+    });
+    return { rice, soup, top };
+}
+
+/** 급식판 고치기: 칸마다 적은 글(한 줄에 하나)을 메뉴 목록으로. 전에 있던 알레르기 번호는 이름이 같으면 이어 둡니다. */
+export function trayToItems(cells, before = []) {
+    const codes = new Map((before || []).map((item) => [item.name, item.codes || '']));
+    const out = [];
+    /* 한 줄 요약(오늘·한 주 화면)에서 밥·국이 먼저 나오게 밥, 국, 위 칸 순서로 둡니다. */
+    for (const slot of ['rice', 'soup', 'top1', 'top2', 'top3', 'top4']) {
+        for (const line of String(cells?.[slot] || '').split('\n')) {
+            const name = line.replace(/[|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
+            if (name) out.push({ name, codes: codes.get(name) || '', slot });
+        }
+    }
+    return out.slice(0, 20);
+}
+
+/** 급식판의 지금 모습을 칸마다 글로(고치기 화면의 처음 값). */
+export function trayToCells(items) {
+    const tray = mealTray(items);
+    const text = (list) => list.map((item) => item.name).join('\n');
+    return { top1: text(tray.top[0]), top2: text(tray.top[1]), top3: text(tray.top[2]), top4: text(tray.top[3]), rice: text(tray.rice), soup: text(tray.soup) };
 }

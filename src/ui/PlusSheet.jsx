@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { allStarts } from '../lib/periodLocal.js';
 import { clipboardHint, readClipboard } from '../lib/msgParse.js';
 import { joinedRecords, saveParsed, saveQuick, setAttendance } from '../lib/db.js';
+import { PhotoStage, usePhotoStage } from './PhotoStrip.jsx';
 import { useUi } from './context.jsx';
 import { Area, Btn, HoldToggle, SpreadHint } from './bits.jsx';
 import { DateGrid, NumberGrid, PeriodRow, TimeChips } from './pickers.jsx';
@@ -52,17 +53,6 @@ function summaryLine(item) {
     return bits.filter(Boolean).join(' · ');
 }
 
-function MicIcon() {
-    return (
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="9" y="3" width="6" height="11" rx="3" />
-            <path d="M6 11a6 6 0 0 0 12 0" />
-            <path d="M12 17v4" />
-            <path d="M8 21h8" />
-        </svg>
-    );
-}
-
 function StopIcon() {
     return (
         <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -71,13 +61,15 @@ function StopIcon() {
     );
 }
 
-export function PlusSheet({ onClose, onPick, startMore = false }) {
+export function PlusSheet({ onClose, onPick, startMore = false, startMeal = false }) {
     const { data, clock, showToast } = useUi();
-    const [phase, setPhase] = useState('write');
+    /* 급식판의 '급식표 넣기'에서 오면 급식표 읽기 화면을 바로 엽니다. */
+    const [phase, setPhase] = useState(startMeal ? 'grid' : 'write');
     const [text, setText] = useState(() => takePasteSeed());
     const [image, setImage] = useState(null);
-    const [gridMode, setGridMode] = useState('');
-    const mealFile = useRef(null);
+    const [gridMode, setGridMode] = useState(startMeal ? 'meal' : '');
+    const stage = usePhotoStage();
+    const [stageOpen, setStageOpen] = useState(false);
     const [selectedNo, setSelectedNo] = useState(0);
     const [more, setMore] = useState(startMore);
     const moreGrid = useRef(null);
@@ -119,11 +111,10 @@ export function PlusSheet({ onClose, onPick, startMore = false }) {
         setPhase('grid');
     }
 
-    /* 급식표 사진: 사진을 고르면 바로 급식표로 읽습니다(알레르기 번호가 없는 표도). */
-    function openMealPhoto(file) {
-        if (!file) return;
+    /* 급식표: 급식표 읽기 화면을 열고, 거기서 촬영하거나 사진을 고릅니다(알레르기 번호가 없는 표도 급식표로 읽습니다). */
+    function openMeal() {
         speech.stop();
-        setImage(file);
+        setImage(null);
         setGridMode('meal');
         setPhase('grid');
     }
@@ -171,6 +162,12 @@ export function PlusSheet({ onClose, onPick, startMore = false }) {
     async function save() {
         speech.stop();
         const chosen = items.filter((item) => item.include !== false);
+        /* 사진은 학생 기록·상담에만 붙습니다. 붙일 곳이 없으면 저장 전에 알려 사진을 잃지 않게 합니다. */
+        if (stage.shots.length && !chosen.some((item) => item.kind === '학생기록' || item.kind === '상담')) {
+            showToast('사진은 학생 기록·상담에만 붙일 수 있어요. 학생 번호를 넣거나 사진을 빼 주세요.');
+            return;
+        }
+        let photoDone = 0;
         const held = items.filter((item) => item.include === false && String(item.title || '').trim());
         if (!chosen.length && !held.length) {
             showToast('등록할 항목이 없어요.');
@@ -225,6 +222,7 @@ export function PlusSheet({ onClose, onPick, startMore = false }) {
                 }
                 message = result.message;
                 record = true;
+                if (stage.shots.length) photoDone += await stage.attach(result.owners);
                 continue;
             }
             const result = await saveQuick({
@@ -251,6 +249,8 @@ export function PlusSheet({ onClose, onPick, startMore = false }) {
             if (result.held) message = record ? `${message} ${result.message}` : result.message;
             else if (schedule.length > 1 || !record) message = result.message;
         }
+        if (photoDone) message = `${message} 사진 ${stage.shots.length}장도 붙였어요.`;
+        stage.clear();
         setSavedRecord(record);
         setSavedNote(message);
         showToast(message, true);
@@ -315,17 +315,23 @@ export function PlusSheet({ onClose, onPick, startMore = false }) {
                                     }
                                 }}
                             />
-                            {speech.available && (
-                                <Btn
-                                    className={speech.listening ? 'icon-btn mic-btn is-on' : 'icon-btn mic-btn'}
-                                    aria-label={speech.listening ? '받아쓰기 멈추기' : '말로 적기'}
-                                    aria-pressed={speech.listening}
-                                    onClick={speech.toggle}
-                                >
-                                    {speech.listening ? <StopIcon /> : <MicIcon />}
-                                    {speech.listening && <span className="mic-dot" aria-hidden="true" />}
+                            {/* 입력 칸 옆 한 자리에 마이크와 사진을 위아래로 둡니다(입력 칸 너비는 그대로). */}
+                            <div className="msg-side">
+                                {speech.available && (
+                                    <Btn
+                                        className={speech.listening ? 'icon-btn mic-btn is-on' : 'icon-btn mic-btn'}
+                                        aria-label={speech.listening ? '받아쓰기 멈추기' : '말로 적기'}
+                                        aria-pressed={speech.listening}
+                                        onClick={speech.toggle}
+                                    >
+                                        {speech.listening ? <StopIcon /> : <span className="msg-emoji" aria-hidden="true">🎤</span>}
+                                        {speech.listening && <span className="mic-dot" aria-hidden="true" />}
+                                    </Btn>
+                                )}
+                                <Btn className="icon-btn mic-btn cam-btn" data-role="stage-toggle" aria-label="사진 찍거나 붙이기" aria-pressed={stageOpen || stage.shots.length > 0} onClick={() => setStageOpen((on) => !on)}>
+                                    <span className="msg-emoji" aria-hidden="true">📷</span>
                                 </Btn>
-                            )}
+                            </div>
                         </div>
                         <LiveEventChips
                             chipRead={chipRead}
@@ -340,9 +346,9 @@ export function PlusSheet({ onClose, onPick, startMore = false }) {
                         <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                             <Btn className="chip" onClick={paste}>붙여넣기</Btn>
                             <Btn className="chip" onClick={openGrid}>달력·급식 표</Btn>
-                            <Btn className="chip" onClick={() => mealFile.current?.click()}>급식표 사진</Btn>
-                            <input ref={mealFile} type="file" accept="image/*" aria-label="급식표 사진" style={{ display: 'none' }} onChange={(event) => { openMealPhoto(event.target.files?.[0]); event.target.value = ''; }} />
+                            <Btn className="chip" data-role="meal-open-grid" onClick={openMeal}>📸 급식표</Btn>
                         </div>
+                        {stageOpen || stage.shots.length ? <PhotoStage stage={stage} note="학생 기록·상담으로 남길 때 함께 붙어요." /> : null}
                         <Btn className="primary-btn block" style={{ marginTop: 8 }} onClick={preview}>다음</Btn>
                         {recent.length > 0 && (
                             <>
@@ -385,6 +391,7 @@ export function PlusSheet({ onClose, onPick, startMore = false }) {
                         {items.map((item) => (
                             <CaptureCard key={item.id} item={item} students={data.students} today={clock.ymd} onPatch={patch} />
                         ))}
+                        {stage.shots.length ? <PhotoStage stage={stage} note="학생 기록·상담으로 남길 때 함께 붙어요." /> : null}
                         <div className="sheet-foot">
                             <Btn className="primary-btn block" onClick={save}>{keptCount > 1 ? `${keptCount}개 남기기` : '남기기'}</Btn>
                             <Btn className="chip block" style={{ marginTop: 8 }} onClick={() => setPhase('write')}>다시 적기</Btn>

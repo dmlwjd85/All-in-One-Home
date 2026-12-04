@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { joinedRecords, removeItem, saveQuick, saveTextItem } from '../lib/db.js';
 import { isSensitiveText, MEMO_LOCAL_HINT } from '../lib/sensitive.js';
+import { photoOwner, removeOwnerPhotos } from '../lib/photos.js';
+import { PhotoStrip, usePhotoCounts } from './PhotoStrip.jsx';
+import { StudentCard } from './StudentCard.jsx';
 import { useUi } from './context.jsx';
 import { Btn, givenName } from './bits.jsx';
 import { ClayMark } from './ClayMark.jsx';
@@ -69,6 +72,8 @@ export function Student() {
     const [period, setPeriod] = useState('all');
     const [order, setOrder] = useState('new');
     const [chosen, setChosen] = useState(() => new Set());
+    const [photoOpen, setPhotoOpen] = useState(() => new Set());
+    const photoCounts = usePhotoCounts();
     const [text, setText] = useState('');
     const [editingId, setEditingId] = useState('');
     const [draft, setDraft] = useState('');
@@ -194,6 +199,7 @@ export function Student() {
             showToast(failed.message || '기록을 지우지 못했어요. 글은 그대로 있어요.');
             return;
         }
+        removeOwnerPhotos(photoOwner('records', row.id)).catch(() => {});
         if (editingId === row.id) {
             setEditingId('');
             setDraft('');
@@ -210,13 +216,9 @@ export function Student() {
                     <p className="muted" style={{ margin: 0 }}>{student.no}번 · {data.profile.className}</p>
                 </div>
             </div>
-            {student.memo ? (
-                <div className="solid-card" style={{ padding: 12, marginTop: 12 }}>
-                    <p style={{ margin: 0 }}>{student.memo}</p>
-                    {isSensitiveText(student.memo) && <p style={{ margin: '6px 0 0' }}>{MEMO_LOCAL_HINT}</p>}
-                </div>
-            ) : null}
-            <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+            {student.memo && isSensitiveText(student.memo) ? <p className="muted" style={{ margin: '8px 0 0' }}>{MEMO_LOCAL_HINT}</p> : null}
+            <StudentCard student={student} recordSummary={`기록 ${records.length} · 상담 ${records.filter((row) => row.kind === '상담').length} · 칭찬 ${records.filter((row) => row.kind === '칭찬').length}`}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {stats.map(([label, value]) => <span key={label} className="chip">{label} {value}</span>)}
             </div>
             <div style={{ marginTop: 8 }}>
@@ -301,6 +303,9 @@ export function Student() {
                                         onClick={() => { setEditingId(row.id); setDraft(row.text || ''); }}
                                     >수정</Btn>
                                     <Btn className="chip" onClick={() => removeRecord(row)}>삭제</Btn>
+                                    {photoOwner('records', row.id) && !photoCounts[`records-${row.id}`] && !photoOpen.has(row.id) ? (
+                                        <Btn className="chip" data-photo-for={row.id} onClick={() => setPhotoOpen((prev) => new Set(prev).add(row.id))}>📷 사진</Btn>
+                                    ) : null}
                                     <Btn
                                         className={chosen.has(row.id) ? 'chip on' : 'chip'}
                                         aria-pressed={chosen.has(row.id) ? 'true' : 'false'}
@@ -308,6 +313,9 @@ export function Student() {
                                         onClick={() => toggleChosen(row.id)}
                                     >{chosen.has(row.id) ? '✓ 복사에 넣음' : '복사에 넣기'}</Btn>
                                 </div>
+                                {photoOwner('records', row.id) && (photoCounts[`records-${row.id}`] || photoOpen.has(row.id)) ? (
+                                    <PhotoStrip owner={photoOwner('records', row.id)} localOnly={Boolean(row.localOnly)} />
+                                ) : null}
                             </>
                         )}
                     </article>
@@ -320,6 +328,7 @@ export function Student() {
                 )}
             </div>
             <p className="muted">건강·민원처럼 민감한 내용은 자물쇠가 붙고, 클라우드로 보내지 않아요.</p>
+            </StudentCard>
         </div>
     );
 }

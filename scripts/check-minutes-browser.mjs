@@ -1,6 +1,8 @@
 /* 회의록 화면을 실제 브라우저로 봅니다: 320·360·390·900·1920px, 라이트·다크.
    넘침·겹침·44px, 작성 칸 위치(첫 화면 안), 접어 둔 날짜 달력, Enter 줄바꿈, 저장 → 일정·할 일 등록과 노란 카드, 다시 저장해도 겹치지 않음.
-   (PR #64 1번안, 2026-11-14: 자동 등록만 넣고 날짜는 접는 달력·한 단 배치를 그대로 둡니다.) */
+   (PR #64 1번안, 2026-11-14: 자동 등록만 넣고 날짜는 접는 달력·한 단 배치를 그대로 둡니다.)
+   본문의 11/12·11/20은 회의록 날짜(오늘)보다 뒤일 때만 바로 등록됩니다.
+   다른 화면 검사와 같이 브라우저 시계를 2026-10-23 08:42(서울)로 고정합니다. */
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { mkdirSync, cpSync, readFileSync, writeFileSync, rmSync, readdirSync } from 'node:fs';
@@ -20,6 +22,24 @@ const port = Number(process.env.MINUTES_PORT) || await freePort();
 const origin = `http://127.0.0.1:${port}/`;
 const shots = process.env.SHOT_DIR || 'shots-minutes';
 mkdirSync(shots, { recursive: true });
+/* 다른 화면 검사(check-browser)와 같은 날. 11/12 공개수업·11/20 마감이 지난 날이 되지 않게 합니다. */
+const FIXED_NOW = process.env.FIXED_NOW || '2026-10-23T08:42:00+09:00';
+async function pinBrowserClock(page) {
+    await page.evaluateOnNewDocument((iso) => {
+        const fixed = new Date(iso).valueOf();
+        const NativeDate = Date;
+        function FrozenDate(...args) {
+            if (!new.target) return new NativeDate(fixed).toString();
+            if (args.length === 0) return new NativeDate(fixed);
+            return new NativeDate(...args);
+        }
+        FrozenDate.now = () => fixed;
+        FrozenDate.parse = NativeDate.parse;
+        FrozenDate.UTC = NativeDate.UTC;
+        FrozenDate.prototype = NativeDate.prototype;
+        window.Date = FrozenDate;
+    }, FIXED_NOW);
+}
 const failures = [];
 let uiCaught = 0;
 const check = (cond, msg) => { if (!cond) failures.push(msg); };
@@ -36,6 +56,7 @@ const timer = setTimeout(() => { console.error('시간 초과'); process.exit(1)
 async function open(width, mode, hash, base = origin) {
     const page = await browser.newPage();
     await page.setViewport({ width, height: width >= 900 ? (width >= 1920 ? 1080 : 800) : 760, deviceScaleFactor: 1 });
+    await pinBrowserClock(page);
     await page.goto(`${base}?demo=1&at=08:42&mode=${mode}${hash}`, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForSelector('#minutes-text', { timeout: 15000 });
     await delay(300);

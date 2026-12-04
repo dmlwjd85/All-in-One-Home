@@ -40,6 +40,21 @@ function labelsOf(page, selector) {
 async function openDemo(width, height, hash = '#/today') {
     const page = await browser.newPage();
     page.on('dialog', (dialog) => dialog.accept());
+    /* 주말·방학에 돌려도 평일 화면으로 보도록 브라우저 시계를 다른 화면 검사와 같은 날(2026-10-23 08:42 서울)로 고정합니다. */
+    await page.evaluateOnNewDocument((iso) => {
+        const fixed = new Date(iso).valueOf();
+        const NativeDate = Date;
+        function FrozenDate(...args) {
+            if (!new.target) return new NativeDate(fixed).toString();
+            if (args.length === 0) return new NativeDate(fixed);
+            return new NativeDate(...args);
+        }
+        FrozenDate.now = () => fixed;
+        FrozenDate.parse = NativeDate.parse;
+        FrozenDate.UTC = NativeDate.UTC;
+        FrozenDate.prototype = NativeDate.prototype;
+        window.Date = FrozenDate;
+    }, process.env.FIXED_NOW || '2026-10-23T08:42:00+09:00');
     await page.evaluateOnNewDocument(() => {
         localStorage.setItem('ssug-gyomu-home-fold', JSON.stringify({ time: true, todo: true, event: true, recent: true }));
         localStorage.setItem('ssug-gyomu-key-sound-notice', '1');
@@ -271,7 +286,7 @@ try {
         const fit = await heroFit(width, height, iso, font);
         const guardTab = label.startsWith('320 평일');
         const tallLimit = label.includes('200%') ? 420 : 360;
-        check(fit.heroRight <= fit.w + 1 && fit.buttons === 2 && !fit.outside && !fit.overlap && fit.kW >= 64 && fit.kH > 0 && fit.kH < (label.includes('200%') ? 96 : 52) && fit.heroH > 0 && fit.heroH <= tallLimit && (!guardTab || !fit.covered), `${label} 홈 카드가 깨집니다: ${JSON.stringify(fit)}`);
+        check(fit.heroRight <= fit.w + 1 && fit.buttons === 3 && !fit.outside && !fit.overlap && fit.kW >= 64 && fit.kH > 0 && fit.kH < (label.includes('200%') ? 96 : 52) && fit.heroH > 0 && fit.heroH <= tallLimit && (!guardTab || !fit.covered), `${label} 홈 카드가 깨집니다: ${JSON.stringify(fit)}`);
     }
 } finally {
     await browser.close();

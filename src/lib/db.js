@@ -1,3 +1,4 @@
+import { cleanAllergy } from './allergy.js';
 import { heldTimesToRetry } from './todoTimeHold.js';
 import { CONFLICT_PREFIX } from './conflict.js';
 import { syncAuthKnown, syncBegin, syncEnd, syncQueued, syncSeen } from './syncStatus.js';
@@ -1441,7 +1442,10 @@ export async function saveQuick(input, now = new Date()) {
         ? (isTodoTime(input.time) ? input.time : '')
         : (paste.time || '');
     let message = '남겼어요.';
+    /* 이번에 만든 기록·메모(사진을 붙일 곳). 'records-<id>' 꼴입니다. */
+    let owners = [];
     const failed = await update((draft) => {
+        owners = [];
         /* 지난 명단 학생(active: false)과 번호가 겹쳐도 지금 반 학생에게 붙입니다. */
         const student = draft.students.find((row) => row.no === Number(no) && isActiveStudent(row));
         const sid = student?.id || '';
@@ -1468,11 +1472,13 @@ export async function saveQuick(input, now = new Date()) {
                 const group = newGroupId(now.getTime());
                 many.forEach((one, index) => {
                     put(local ? draft.local.records : draft.records, { ...row, id: groupRecordId(group, index), sid: one.id });
+                    owners.push(`records-${groupRecordId(group, index)}`);
                 });
                 message = `${many.map((one) => one.name).join(', ')} 기록에 하나씩 넣었어요.`;
             } else {
                 if (many.length === 1) row.sid = many[0].id;
                 put(local ? draft.local.records : draft.records, row);
+                owners.push(`records-${row.id}`);
                 const named = many[0] || student;
                 message = named ? `${named.name} 기록에 넣었어요.` : '기록에 넣었어요.';
             }
@@ -1527,7 +1533,7 @@ export async function saveQuick(input, now = new Date()) {
     }, { undoable: true });
     if (failed?.storageFailed) return { ok: false, storageFailed: true, message: failed.message };
     if (sensitive) message = `이 내용은 이 기기에만 남겨 둘게요. ${message}`;
-    return { ok: true, message };
+    return { ok: true, message, owners };
 }
 
 const CYCLE = ['결석', '지각', '조퇴', '결과'];
@@ -1868,6 +1874,78 @@ export async function saveCalendarEvents(items, now = new Date()) {
  * 이미 넣어 둔 날은 지우지 않고, 이번에 읽은 날짜만 바꿉니다(주간 급식표를 주마다 올려도 앞 주가 남습니다).
  * 달이 넘어가는 표(11월 30일 ~ 12월 4일)는 날짜의 달에 맞춰 두 장으로 나눕니다.
  */
+/* ───────── 학생카드 ─────────
+   알레르기 번호·생일·성별·메모는 학생 줄에(로그인하면 올라감), 보호자 연락처·건강·가정 정보는 이 기기 전용 칸(local.contacts 의 'card-<sid>')에 둡니다. */
+export const CARD_TEXT_MAX = 1000;
+export function studentCardLocal(current, sid) {
+    const row = (current?.local?.contacts || []).find((item) => item?.id === `card-${sid}`);
+    let saved = {};
+    try { saved = row ? JSON.parse(row.value || '{}') : {}; } catch { saved = {}; }
+    const text = (value) => String(value || '').slice(0, CARD_TEXT_MAX);
+    return {
+        contacts: (Array.isArray(saved.contacts) ? saved.contacts : []).slice(0, 6).map((c) => ({ who: String(c?.who || '').slice(0, 12), phone: String(c?.phone || '').slice(0, 20), note: String(c?.note || '').slice(0, 40) })),
+        allergyNote: text(saved.allergyNote), allergyWords: String(saved.allergyWords || '').slice(0, 120), health: text(saved.health), family: text(saved.family), etc: text(saved.etc),
+    };
+}
+/** 예전 수첩에서 옮겨 온 학생별 칸(이 기기 전용). */
+export function studentLegacyFields(current, sid) {
+    return (current?.local?.contacts || []).filter((item) => item?.sid === sid && item.id !== `card-${sid}` && item.label && item.label !== 'card');
+}
+export async function saveStudentCard(sid, { birthday, sex, memo, allergy } = {}, local = null) {
+    const failed = await update((draft) => {
+        const student = draft.students.find((row) => row.id === sid);
+        if (!student) return draft;
+        if (birthday !== undefined) student.birthday = /^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(birthday || '') ? birthday : '';
+        if (sex !== undefined) student.sex = ['남', '여'].includes(sex) ? sex : '';
+        if (memo !== undefined) student.memo = String(memo || '').slice(0, 200);
+        if (allergy !== undefined) student.allergy = cleanAllergy(allergy).slice(0, 40);
+        if (local) {
+            draft.local = draft.local || {};
+            const list = (draft.local.contacts || []).filter((item) => item?.id !== `card-${sid}`);
+            const body = {
+                contacts: (local.contacts || []).filter((c) => String(c?.who || '').trim() || String(c?.phone || '').trim()).slice(0, 6).map((c) => ({ who: String(c.who || '').trim().slice(0, 12), phone: String(c.phone || '').trim().slice(0, 20), note: String(c.note || '').trim().slice(0, 40) })),
+                allergyNote: String(local.allergyNote || '').slice(0, CARD_TEXT_MAX), allergyWords: String(local.allergyWords || '').slice(0, 120), health: String(local.health || '').slice(0, CARD_TEXT_MAX),
+                family: String(local.family || '').slice(0, CARD_TEXT_MAX), etc: String(local.etc || '').slice(0, CARD_TEXT_MAX),
+            };
+            const empty = !body.contacts.length && !body.allergyNote && !body.allergyWords && !body.health && !body.family && !body.etc;
+            if (!empty) list.push({ id: `card-${sid}`, sid, label: 'card', value: JSON.stringify(body), source: 'app', at: new Date().toISOString() });
+            draft.local.contacts = list;
+        }
+        return draft;
+    });
+    if (failed?.storageFailed) return { ok: false, storageFailed: true, message: failed.message };
+    return { ok: true, message: '학생카드를 저장했어요.' };
+}
+
+/** 급식판에서 하루 메뉴를 고칩니다. items 가 비면 그 날 급식을 지웁니다. 다른 날은 그대로 둡니다. */
+export async function saveMealDay(date, items, { kcal = '', origin = '' } = {}) {
+    if (!isValidYmd(date)) return { ok: false, message: '날짜가 맞지 않아요.' };
+    const y = Number(date.slice(0, 4));
+    const m = Number(date.slice(5, 7));
+    const id = mealNoteId(y, m);
+    const merged = new Map();
+    let from;
+    for (const [list, where] of [[state.notes || [], 'cloud'], [state.local?.notes || [], 'local']]) {
+        for (const row of list) {
+            if (row?.id !== id) continue;
+            from = where;
+            for (const day of decodeMeals(row.text)) merged.set(day.date, day);
+        }
+    }
+    const clean = (items || []).filter((item) => String(item?.name || '').trim());
+    if (clean.length) merged.set(date, { date, items: clean, kcal, origin });
+    else merged.delete(date);
+    const text = encodeMeals([...merged.values()]);
+    if (!text.trim()) {
+        if (!from) return { ok: true, message: '급식을 비웠어요.' };
+        const failed = await removeItem('notes', id);
+        return failed?.storageFailed ? { ok: false, storageFailed: true, message: failed.message } : { ok: true, message: '급식을 비웠어요.' };
+    }
+    const saved = await saveTextItem('notes', { id, title: `${y}년 ${m}월 급식`.slice(0, 60), text, date: `${date.slice(0, 7)}-01`, tags: [MEAL_TAG], pinned: false, source: 'app' }, { from });
+    if (saved?.storageFailed) return { ok: false, storageFailed: true, message: saved.message };
+    return { ok: true, message: clean.length ? '급식을 고쳤어요.' : '이 날 급식을 비웠어요.' };
+}
+
 export async function saveMealMonth(year, month, days) {
     const byMonth = new Map();
     for (const day of days || []) {
@@ -3676,6 +3754,8 @@ export async function clearAll() {
         /* 이미 메모리만 쓰는 경우입니다. */
     }
     inboxDropped = new Set();
+    /* 이 기기에 둔 사진도 비웁니다(클라우드에 올린 사진은 그대로). */
+    try { await (await import('./photos.js')).clearLocalPhotos(); } catch { /* 없어도 됩니다. */ }
     /* 쓰던 알림장·하루 메모 임시본도 함께 비웁니다(다시 열었을 때 지운 글이 되살아나지 않게). */
     try { clearAllTextDrafts({ store: globalThis.localStorage }); } catch { /* 없어도 됩니다. */ }
     clearAllTextDrafts({ store: textDraftMemory });

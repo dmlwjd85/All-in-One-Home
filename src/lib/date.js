@@ -160,6 +160,13 @@ export function dueLabel(due, today) {
     return `${month}/${day}(${weekdayKo(due)}), ${mark}`;
 }
 
+/** 날짜 칩 색 구분용(보기 전용). 끝낸 할 일은 빈 값, 오늘은 'today', 지난 날은 'late'. */
+export function dueTone(due, today, done = false) {
+    if (done || !isValidYmd(due) || !isValidYmd(today)) return '';
+    if (due === today) return 'today';
+    return due < today ? 'late' : '';
+}
+
 export function weekSpanLabel(startYmd) {
     if (!isValidYmd(startYmd)) return '';
     const end = addDaysYmd(startYmd, 6);

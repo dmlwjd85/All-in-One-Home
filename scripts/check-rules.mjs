@@ -296,7 +296,7 @@ const RULE_MUTANTS = [
     ['목표 키 제한 빼기', "&& g.keys().hasOnly(['n', 'nAt', 'days', 'updatedAt'])", ''],
     ['목표 날짜 기록 모양 빼기', "&& g.days.matches('^(20[2-9]", "&& g.days.matches('(?s).*') || g.days.matches('^(20[2-9]"],
     ['탭바 겹침 검사 빼기', "&& t.order.toSet().size() == 6", ''],
-    ['탭바 탭 이름 빼기', "&& t.order.hasOnly(['today', 'todo', 'attend', 'schedule', 'students', 'more', 'minutes', 'notice', 'neis', 'settings'])", ''],
+    ['탭바 탭 이름 빼기', "&& t.order.hasOnly(['today', 'todo', 'attend', 'schedule', 'students', 'more', 'minutes', 'notice', 'neis', 'settings', 'tools'])", ''],
     ['탭바 미래 시각 빼기', "&& t.at <= request.time.toMillis() + 300000", ''],
     ['탭바 키 제한 빼기', "&& t.keys().hasOnly(['order', 'at', 'updatedAt'])", ''],
     ['at 검사 빼기', "&& v.at is int && v.at > 0 && v.at <= 4102444800000", ''],
@@ -617,6 +617,42 @@ try {
         await expectDeny('과제 추가 칸', () => updateDoc(ref, { note: '메모', updatedAt: serverTimestamp() }));
         const other = testEnv.authenticatedContext('teacher-b').firestore();
         await expectDeny('다른 사람 과제', () => getDoc(doc(other, 'users/teacher-a/homework/hw-rule1')));
+    }
+    /* 학생 알레르기: 번호(1~19) 목록만 받습니다. */
+    {
+        const ref = doc(db, 'users/teacher-a/students/s7');
+        await expectAllow('학생 알레르기 번호', () => setDoc(ref, { no: 7, name: '한지우', allergy: [1, 5, 10] }));
+        await expectAllow('학생 알레르기 비우기', () => setDoc(ref, { no: 7, name: '한지우', allergy: [] }));
+        await expectDeny('알레르기에 글자', () => setDoc(ref, { no: 7, name: '한지우', allergy: ['땅콩'] }));
+        await expectAllow('꼼꼼한 목록 번호', () => setDoc(ref, { no: 7, name: '한지우', allergy: [20, 36, 70] }));
+        await expectDeny('알레르기 번호 범위 밖', () => setDoc(ref, { no: 7, name: '한지우', allergy: [71] }));
+        await expectDeny('알레르기 번호 0', () => setDoc(ref, { no: 7, name: '한지우', allergy: [0] }));
+        await expectDeny('알레르기가 목록이 아님', () => setDoc(ref, { no: 7, name: '한지우', allergy: '1.5' }));
+        await expectDeny('학생 문서에 연락처 칸', () => setDoc(ref, { no: 7, name: '한지우', phone: '01012345678' }));
+    }
+    /* 붙인 사진: 작은 표지(photos)와 사진 글자(photoData). */
+    {
+        const meta = doc(db, 'users/teacher-a/photos/ph-abc12345');
+        const blob = doc(db, 'users/teacher-a/photoData/ph-abc12345');
+        const ok = { owner: 'notes-meet-1762800000000', w: 1600, h: 1200, gone: false, at: serverTimestamp() };
+        const data = 'A'.repeat(2000);
+        await expectAllow('사진 글자', () => setDoc(blob, { data }));
+        await expectAllow('사진 표지', () => setDoc(meta, ok));
+        await expectAllow('학생 기록의 사진 표지', () => setDoc(doc(db, 'users/teacher-a/photos/ph-abc12346'), { ...ok, owner: 'records-r1' }));
+        await expectAllow('사진 지움 표시', () => setDoc(meta, { ...ok, gone: true }));
+        await expectAllow('사진 글자 지우기', () => deleteDoc(blob));
+        await expectDeny('사진 표지에 다른 칸', () => setDoc(meta, { ...ok, data }));
+        await expectDeny('사진 표지 주인 형식', () => setDoc(meta, { ...ok, owner: 'todos-1' }));
+        await expectDeny('사진 표지 시각을 기기가 정함', () => setDoc(meta, { ...ok, at: new Date(Date.now() + 86400000) }));
+        await expectDeny('사진 표지 크기', () => setDoc(meta, { ...ok, w: 9000 }));
+        await expectDeny('사진 id 형식', () => setDoc(doc(db, 'users/teacher-a/photos/photo1'), ok));
+        await expectDeny('너무 큰 사진 글자', () => setDoc(blob, { data: 'A'.repeat(750001) }));
+        await expectDeny('사진 글자에 다른 칸', () => setDoc(blob, { data, text: '메모' }));
+        await expectDeny('사진 글자가 글자가 아님', () => setDoc(blob, { data: 5 }));
+        const other = testEnv.authenticatedContext('teacher-b').firestore();
+        await expectDeny('다른 사람 사진 표지', () => getDoc(doc(other, 'users/teacher-a/photos/ph-abc12345')));
+        await expectDeny('다른 사람 사진 글자', () => getDoc(doc(other, 'users/teacher-a/photoData/ph-abc12346')));
+        await expectDeny('다른 사람이 사진 올리기', () => setDoc(doc(other, 'users/teacher-a/photoData/ph-abc12347'), { data }));
     }
 } finally {
     await testEnv.cleanup();

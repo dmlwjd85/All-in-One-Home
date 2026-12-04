@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_BASE: ./
+      VITE_DEFAULT_SKIN: basic
       VITE_FIREBASE_CONFIG: ${{ secrets.VITE_FIREBASE_CONFIG }}
       VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
       VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
@@ -55,6 +56,7 @@ jobs:
           npm run check:speech
           npm run check:keyfeel
           npm run check:kbtheme
+          npm run check:skin
           npm run check:brand
           npm run check:icons
           npm run check:gcal
@@ -76,6 +78,12 @@ jobs:
           npm run check:todoachieve
           npm run check:input-e
           npm run check:widgets
+          npm run check:photos
+          npm run check:student-card
+          npm run check:class-tools
+          npm run check:briefing
+          npm run check:light-switch
+          npm run check:doc-file
           npm run check:sensitive
           npm run check:keep-text
           npm run check:name-link
@@ -89,6 +97,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_BASE: ./
+      VITE_DEFAULT_SKIN: basic
       VITE_FIREBASE_CONFIG: ${{ secrets.VITE_FIREBASE_CONFIG }}
       VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
       VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
@@ -151,6 +160,7 @@ jobs:
       - name: 설치하고 빌드
         env:
           VITE_BASE: ./
+          VITE_DEFAULT_SKIN: basic
           VITE_FIREBASE_CONFIG: ${{ secrets.VITE_FIREBASE_CONFIG }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
@@ -164,6 +174,7 @@ jobs:
       - name: 검사
         env:
           VITE_BASE: ./
+          VITE_DEFAULT_SKIN: basic
           VITE_FIREBASE_CONFIG: ${{ secrets.VITE_FIREBASE_CONFIG }}
           VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
         run: ${{ matrix.run }}
@@ -178,6 +189,7 @@ jobs:
               CHROME_PATH=/usr/bin/google-chrome npm run check:swreload
               CHROME_PATH=/usr/bin/google-chrome npm run check:tabbar
               CHROME_PATH=/usr/bin/google-chrome npm run check:ui-a
+              CHROME_PATH=/usr/bin/google-chrome npm run check:skin-browser
               CHROME_PATH=/usr/bin/google-chrome npm run check:side-hotkey
           - part: 할 일·입력
             run: |
@@ -194,6 +206,7 @@ jobs:
               npm run check:quickbar
               npm run check:academic
               CHROME_PATH=/usr/bin/google-chrome npm run check:widgets-browser
+              CHROME_PATH=/usr/bin/google-chrome npm run check:top-weather
               CHROME_PATH=/usr/bin/google-chrome npm run check:meal-ocr-browser
               CHROME_PATH=/usr/bin/google-chrome npm run check:homework-browser
               CHROME_PATH=/usr/bin/google-chrome npm run check:homework-undo-browser

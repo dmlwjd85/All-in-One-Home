@@ -173,7 +173,7 @@ service cloud.firestore {
     function tabbarOk(t) {
       return t.keys().hasAll(['order', 'at', 'updatedAt']) && t.keys().hasOnly(['order', 'at', 'updatedAt'])
         && t.order is list && t.order.size() == 6 && t.order.toSet().size() == 6
-        && t.order.hasOnly(['today', 'todo', 'attend', 'schedule', 'students', 'more', 'minutes', 'notice', 'neis', 'settings'])
+        && t.order.hasOnly(['today', 'todo', 'attend', 'schedule', 'students', 'more', 'minutes', 'notice', 'neis', 'settings', 'tools'])
         && t.order.hasAll(['more'])
         && t.at is int && t.at > 0 && t.at <= request.time.toMillis() + 300000
         && t.updatedAt == request.time;
@@ -245,12 +245,15 @@ service cloud.firestore {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && id(sid)
           && d().keys().hasAll(['no', 'name'])
-          && d().keys().hasOnly(['no', 'name', 'sex', 'birthday', 'active', 'memo', 'createdAt', 'updatedAt'])
+          && d().keys().hasOnly(['no', 'name', 'sex', 'birthday', 'active', 'memo', 'allergy', 'createdAt', 'updatedAt'])
           && d().no is int && d().no >= 1 && d().no <= 99
           && str(d().name, 1, 20)
           && (!('sex' in d()) || d().sex in ['m', 'f', ''])
           && (!('birthday' in d()) || (d().birthday is string && d().birthday.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')))
           && optBool('active') && optStr('memo', 200) && (!('memo' in d()) || safeText(d().memo))
+          // 알레르기는 번호만(1~19 급식 표시, 20~70 앱의 꼼꼼한 목록). 글로 적은 건강 정보는 올리지 않습니다.
+          && (!('allergy' in d()) || (d().allergy is list && d().allergy.size() <= 40
+              && d().allergy.hasOnly([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70])))
           && optTs('createdAt') && optTs('updatedAt');
       }
 
@@ -432,6 +435,24 @@ service cloud.firestore {
       match /homework/{hid} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && id(hid) && hid.matches('^hw-[A-Za-z0-9_-]{1,36}$') && homeworkOk(request.resource.data);
+      }
+      // 회의록·학생 기록에 붙인 사진. photos = 작은 표지(어느 글의 사진인지, 지웠는지), photoData = 줄인 사진 글자(base64).
+      // 이 기기 전용(민감) 글의 사진은 앱이 올리지 않습니다. 사진 속 내용은 규칙이 볼 수 없습니다.
+      match /photos/{pid} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && pid.matches('^ph-[a-z0-9]{8,30}$')
+          && d().keys().hasAll(['owner', 'w', 'h', 'gone', 'at'])
+          && d().keys().hasOnly(['owner', 'w', 'h', 'gone', 'at'])
+          && d().owner is string && d().owner.matches('^(notes|records)-[A-Za-z0-9_-]{1,80}$')
+          && d().w is int && d().w >= 1 && d().w <= 4000
+          && d().h is int && d().h >= 1 && d().h <= 4000
+          && d().gone is bool && d().at == request.time;
+      }
+      match /photoData/{pid} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && pid.matches('^ph-[a-z0-9]{8,30}$')
+          && d().keys().hasOnly(['data'])
+          && d().data is string && d().data.size() >= 100 && d().data.size() <= 750000;
       }
       // 그 밖의 하위 컬렉션: 규칙 없음 = 거부
     }

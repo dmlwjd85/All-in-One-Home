@@ -529,7 +529,7 @@ const missingTable = resolveHash('#/schedule/table/2026-13-01', '2026-10-26');
 check(missingTable.params.view === '시간표' && missingTable.params.date === '2026-10-26' && missingTable.replace === '#/schedule/table/2026-10-26' && missingTable.notice.includes('달력에 없어요'), '잘못된 시간표 날짜가 주 보기로 풀립니다.');
 
 /** PR #68: 메뉴 순서·CSV·삭제 확인·월간 제목·단축키 간격을 지키는 검사. */
-check(MENU.map((row) => row[0]).join('|') === '오늘|출결|과제 체크|일정|할 일·메모|회의록|알림장|학생 기록|나이스 모아 보기|설정', `메뉴 순서가 바뀌었습니다: ${MENU.map((row) => row[0]).join('|')}`);
+check(MENU.map((row) => row[0]).join('|') === '오늘|출결|과제 체크|일정|할 일·메모|회의록|알림장|학생 기록|나이스 모아 보기|수업 도구|설정', `메뉴 순서가 바뀌었습니다: ${MENU.map((row) => row[0]).join('|')}`);
 check(csvEscape('=1+1') === "'=1+1" && csvEscape('+CMD') === "'+CMD" && csvEscape('@A1') === "'@A1", 'CSV 수식 앞 글자에 따옴표를 붙이지 않습니다.');
 check(csvEscape('+2') === '+2' && csvEscape('+82') === '+82' && csvEscape('+82-10-1234-5678') === '+82-10-1234-5678', '전화·국번처럼 +숫자에도 CSV 따옴표를 붙입니다.');
 check(csvEscape('-5') === '-5' && csvEscape('- 글머리') === '- 글머리', '정상 음수·글머리에도 CSV 따옴표를 붙입니다.');
@@ -556,7 +556,7 @@ check(studentsSrc.includes('>나이스 모아 보기</Btn>') || studentsSrc.incl
 const appSrc = readFileSync(`${root}/src/App.jsx`, 'utf8');
 check(appSrc.includes("neis: ['나이스 모아 보기'"), '화면 제목이 나이스 모아 보기가 아닙니다.');
 check(!appSrc.includes("neis: ['나이스에 옮길 것'"), '옛 나이스 제목이 App에 남아 있습니다.');
-check(appSrc.includes("minutesList: '#/minutes'"), '단축키 회의록 이동 주소가 없습니다.');
+check(/\{ id: 'minutesList', label: '회의록', group: '이동', fallback: 'm', href: '#\/minutes' \}/.test(readFileSync(`${root}/src/ui/hotkeys.js`, 'utf8')), '단축키 회의록 이동 주소가 없습니다.');
 const scheduleSrc = readFileSync(`${root}/src/ui/Schedule.jsx`, 'utf8');
 check(scheduleSrc.includes("className={row.google ? 'cal-event-title is-google' : 'cal-event-title'}") && scheduleSrc.includes('titleNames'), '월간 칸에 일정 제목이 없습니다.');
 check(scheduleSrc.includes("{row.title || (row.google ? '구글' : '일정')}</span>"), '월간 칸 제목이 · 등으로 바뀌었습니다.');
@@ -599,7 +599,19 @@ check(/const \{ localOnly: _localOnlyFlag, \.\.\.stored \} = row;/.test(dbSrc)
     && !/put\([^,]+,\s*\{\s*\.\.\.row,\s*source:\s*row\.source/.test(dbSrc), '저장 시 localOnly 표시를 걷지 않습니다.');
 const hotkeysSrc = readFileSync(`${root}/src/ui/hotkeys.js`, 'utf8');
 const moveLabels = [...hotkeysSrc.matchAll(/\{ id: '[^']+', label: '([^']+)', group: '이동'/g)].map((m) => m[1]);
-check(moveLabels.join('|') === '오늘|출결|과제 체크|일정|할 일·메모|회의록|알림장|학생 기록|나이스 모아 보기|설정', `단축키 이동 순서가 메뉴와 다릅니다: ${moveLabels.join('|')}`);
+check(moveLabels.join('|') === MENU.map((row) => row[0]).join('|'), `단축키 이동 순서가 메뉴와 다릅니다: ${moveLabels.join('|')}`);
+{
+    /* 화면(탭)이 새로 생기면 단축키도 같이: 메뉴의 화면마다 같은 이름·주소의 '이동' 단축키가, 하단 탭에 고를 수 있는 화면마다 그 주소로 가는 단축키가 있어야 합니다. */
+    const { HOTKEY_ACTIONS } = await import('../src/ui/hotkeys.js');
+    const { TAB_POOL } = await import('../src/ui/tabSlots.js');
+    const moves = HOTKEY_ACTIONS.filter((action) => action.group === '이동');
+    for (const [label, href] of MENU) check(moves.some((action) => action.label === label && action.href === href), `메뉴 「${label}」에 단축키가 없습니다. ui/hotkeys.js '이동' 묶음에 더해 주세요.`);
+    for (const tab of TAB_POOL.filter((row) => row.href)) check(HOTKEY_ACTIONS.some((action) => action.href === tab.href), `하단 탭 「${tab.label}」(${tab.href})에 단축키가 없습니다.`);
+    const { TOOL_IDS } = await import('../src/lib/classTools.js');
+    for (const id of TOOL_IDS) check(HOTKEY_ACTIONS.some((action) => action.id === `tool:${id}` && action.href === `#/tools/${id}`), `수업 도구 ${id} 단축키가 없습니다.`);
+    const appSrc = readFileSync(`${root}/src/App.jsx`, 'utf8');
+    check(/HOTKEY_ACTIONS\.find\(\(action\) => action\.id === id\)\?\.href/.test(appSrc) && !/minutesList: '#\/minutes'/.test(appSrc), '단축키 이동이 단축키 목록의 주소를 따르지 않습니다(손으로 적은 주소 표가 남아 있음).');
+}
 const tasksSrc = readFileSync(`${root}/src/ui/Tasks.jsx`, 'utf8');
 check(/showToast\(result\.ok \? '확정했어요\.'[\s\S]*?,\s*Boolean\(result\.ok\)\)/.test(tasksSrc) || tasksSrc.includes("showToast(result.ok ? '확정했어요.' : (result.message || '확정하지 못했어요.'), Boolean(result.ok))"), '임시보관함 확정 토스트에 되돌리기가 없습니다.');
 
@@ -610,6 +622,20 @@ const hotStore = {
     setItem(key, value) { this.map.set(key, String(value)); },
     removeItem(key) { this.map.delete(key); },
 };
+{
+    /* 수업 도구 기본 키와, 선생님이 저장해 둔 키는 건드리지 않는지. */
+    const d = defaultHotkeys();
+    check(d.tools === 'c' && d['tool:timer'] === '1' && d['tool:lottery'] === '2' && d['tool:wheel'] === '3' && d['tool:vote'] === '4' && d['tool:board'] === '5', `수업 도구 기본 키가 다릅니다: ${d.tools} ${d['tool:timer']}`);
+    check(defaultHotkeys({ legacy: true })['tool:timer'] === '' && defaultHotkeys({ legacy: true }).tools === '', '예전 기기 기본에 새 키가 끼어듭니다.');
+    const mine = { map: new Map(), getItem(k) { return this.map.has(k) ? this.map.get(k) : null; }, setItem(k, v) { this.map.set(k, String(v)); }, removeItem(k) { this.map.delete(k); } };
+    /* 수업 도구 키가 생기기 전에 저장한 선생님 키: 1 을 오늘에, 수업 도구 칸은 없음 */
+    mine.setItem('ssug-gyomu-hotkeys', JSON.stringify({ _v: 2, plus: '/', help: '?', search: 'f', today: '1', attend: 'a', schedule: 's', todo: 'd', minutesList: 'm', memo: 'n', settings: 'c' }));
+    const got = loadHotkeys(mine);
+    check(got.today === '1' && got.settings === 'c' && got.attend === 'a', `저장해 둔 선생님 키가 바뀌었습니다: ${JSON.stringify(got)}`);
+    check(got['tool:timer'] === '' && got.tools === '' && got['tool:lottery'] === '2', `겹치는 새 기본 키가 선생님 키를 밀어냅니다: ${got['tool:timer']} ${got.tools}`);
+    mine.setItem('ssug-gyomu-hotkeys', JSON.stringify({ _v: 2, plus: '/', 'tool:wheel': '' }));
+    check(loadHotkeys(mine)['tool:wheel'] === '', '선생님이 비워 둔 칸에 기본 키가 들어갑니다.');
+}
 check(defaultHotkeys().plus === '/' && defaultHotkeys().help === '?' && defaultHotkeys().attend === 'a' && defaultHotkeys({ legacy: true }).attend === '', '단축키 기본(새 설치 / ? a, 예전 기기 / ? 만)이 다릅니다.');
 check(loadHotkeys(hotStore).plus === '/', '저장된 값이 없어도 발라 두기가 / 가 아닙니다.');
 const moved = assignHotkey(loadHotkeys(hotStore), 'attend', '/');
@@ -704,7 +730,7 @@ for (const value of settingsWords) {
 }
 const sw = readFileSync(`${root}/public/sw.js`, 'utf8');
 
-check(sw.includes("const CACHE = 'ssug-gyomu-shell-v95'"), '캐시 판이 올라가지 않았습니다.');
+check(sw.includes("const CACHE = 'ssug-gyomu-shell-v124'"), '캐시 판이 올라가지 않았습니다.');
 const swCache = sw.match(/const CACHE = '(ssug-gyomu-shell-v\d+)'/)?.[1];
 const iconDoc = readFileSync(`${root}/docs/icon.md`, 'utf8');
 const docCaches = [...iconDoc.matchAll(/ssug-gyomu-shell-v\d+/g)].map((m) => m[0]);
