@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { addDaysYmd, dueLabel, eventClock, startOfWeekMon } from '../lib/date.js';
+import { addDaysYmd, dueLabel, dueTone, eventClock, startOfWeekMon } from '../lib/date.js';
 import { readTodoLine } from '../lib/parse.js';
 import { dropInbox, dropTextDraft, joined, joinedRecords, keepTextDraft, promoteInbox, receiveOne, removeItem, saveTextItem, storageIssueMessage, takeTextDraft } from '../lib/db.js';
 import { startText, textDraftKey } from '../lib/textDraft.js';
@@ -148,7 +148,7 @@ export function Tasks() {
                                     <PriMark row={row} />
                                     <TodoTitle className="todo-title" lead={row.localOnly ? '🔒 ' : ''} mark={<OriginMark row={row} title={meetOf(row) ? minutesTitle(meetOf(row)) : ''} minutesId={meetOf(row)?.id} />} title={row.title} />
                                 </Btn>
-                                {row.due ? <span className="todo-due num">{dueLabel(row.due, clock.ymd)}{row.time ? ` ${row.time}` : ''}</span> : null}
+                                {row.due ? <span className="todo-due num" data-tone={dueTone(row.due, clock.ymd, row.done) || undefined}>{dueLabel(row.due, clock.ymd)}{row.time ? ` ${row.time}` : ''}</span> : null}
                                 <Btn className="icon-btn todo-edit-btn" aria-label="할 일 고치기" data-todo-edit="1" onClick={() => setEditing(row)}><span aria-hidden="true">✎</span></Btn>
                                 <Btn className="icon-btn" aria-label="할 일 지우기" onClick={async () => {
                                     const failed = await removeItem('todos', row.id);

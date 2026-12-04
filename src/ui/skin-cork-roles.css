@@ -1,0 +1,183 @@
+/* 교실풍경: 역할별 색 구분.
+   예전에는 체크칸·제목 카드·날짜 칩·고치기·지우기가 모두 같은 크림색이라 한눈에 갈리지 않았습니다.
+   색은 보기만 바꿉니다(기능·저장·동기화는 그대로). 글자색은 칸 색마다 짝으로 두어 대비 4.5:1 이상을 지킵니다.
+   - 제목 카드: 크림(읽는 본문)   - 체크칸: 노랑(할 일) → 끝내면 초록
+   - 날짜 칩: 하늘(보통), 오늘은 주황, 지난 일정은 진한 빨강   - 고치기: 연보라   - 지우기: 분홍
+   - 중요도 막대: 높음 빨강, 보통 주황, 낮음 파랑   - 안 낸 친구 '받음' 칩: 초록
+   - 설정·수업 도구 타일은 이름이 같으면 늘 같은 색 */
+html[data-skin="cork"] {
+    --rc-yellow: #FBEBB0; --rc-yellow-ink: #5A4100;
+    --rc-green: #CDEBD3; --rc-green-ink: #14452A;
+    --rc-green-on: #9ED8AE; --rc-green-on-ink: #0E3A20;
+    --rc-sky: #D3E7F8; --rc-sky-ink: #14405F;
+    --rc-peach: #FBD9B5; --rc-peach-ink: #6B3500;
+    --rc-rose: #F8D0D6; --rc-rose-ink: #7E1233;
+    --rc-lav: #E2D9F6; --rc-lav-ink: #3B2A78;
+    --rc-mint: #C8EBE4; --rc-mint-ink: #0F3F3A;
+    --rc-late: #A6342B; --rc-late-ink: #FFFFFF;
+    --rc-pri-3: #B3312A; --rc-pri-2: #9C5300; --rc-pri-1: #2B6A9E;
+}
+html.dark[data-skin="cork"] {
+    --rc-yellow: #4D4119; --rc-yellow-ink: #FBEBB0;
+    --rc-green: #1F4A33; --rc-green-ink: #CDEBD3;
+    --rc-green-on: #2F6D49; --rc-green-on-ink: #EAF9EE;
+    --rc-sky: #1D4160; --rc-sky-ink: #D3E7F8;
+    --rc-peach: #5C3A18; --rc-peach-ink: #FBD9B5;
+    --rc-rose: #5C2434; --rc-rose-ink: #F8D0D6;
+    --rc-lav: #3B3068; --rc-lav-ink: #E2D9F6;
+    --rc-mint: #1C4943; --rc-mint-ink: #C8EBE4;
+    --rc-late: #C0463C; --rc-late-ink: #FFFFFF;
+    --rc-pri-3: #FF8B86; --rc-pri-2: #F5B45B; --rc-pri-1: #8EC5F0;
+}
+
+/* ───────── 할 일 ───────── */
+html[data-skin="cork"] body .main .todo-block .todo-check {
+    background-color: var(--rc-yellow);
+    background-image: none;
+    color: var(--rc-yellow-ink);
+    --text-halo: var(--rc-yellow);
+}
+html[data-skin="cork"] body .main .todo-block .todo-check[aria-pressed="true"] {
+    background-color: var(--rc-green-on);
+    color: var(--rc-green-on-ink);
+    --text-halo: var(--rc-green-on);
+}
+html[data-skin="cork"] body .main .pri-mark[data-pri="3"] i.on { background: var(--rc-pri-3); }
+html[data-skin="cork"] body .main .pri-mark[data-pri="2"] i.on { background: var(--rc-pri-2); }
+html[data-skin="cork"] body .main .pri-mark[data-pri="1"] i.on { background: var(--rc-pri-1); }
+
+html[data-skin="cork"] body .main .todo-block .todo-due {
+    background-color: var(--rc-sky);
+    color: var(--rc-sky-ink);
+    --text-halo: var(--rc-sky);
+}
+html[data-skin="cork"] body .main .todo-block .todo-due[data-tone="today"] {
+    background-color: var(--rc-peach);
+    color: var(--rc-peach-ink);
+    --text-halo: var(--rc-peach);
+}
+html[data-skin="cork"] body .main .todo-block .todo-due[data-tone="late"] {
+    background-color: var(--rc-late);
+    color: var(--rc-late-ink);
+    --text-halo: var(--rc-late);
+}
+
+html[data-skin="cork"] body .main .todo-block button.chip {
+    background-color: var(--rc-green);
+    background-image: none;
+    color: var(--rc-green-ink);
+    --text-halo: var(--rc-green);
+}
+
+html[data-skin="cork"] body .main .icon-btn[aria-label$="고치기"] {
+    background-color: var(--rc-lav);
+    background-image: none;
+    color: var(--rc-lav-ink);
+    --text-halo: var(--rc-lav);
+}
+html[data-skin="cork"] body .main .icon-btn[aria-label$="지우기"] {
+    background-color: var(--rc-rose);
+    background-image: none;
+    color: var(--rc-rose-ink);
+    --text-halo: var(--rc-rose);
+}
+
+/* 중요도 고르기 타일: 막대 색과 같은 색 바탕. 고른 타일은 굵은 테두리로 표시합니다. */
+html[data-skin="cork"] body .main .pri-picks .choice-tile:has(.pri-mark[data-pri="3"]) { background-color: var(--rc-rose); background-image: none; color: var(--rc-rose-ink); --text-halo: var(--rc-rose); }
+html[data-skin="cork"] body .main .pri-picks .choice-tile:has(.pri-mark[data-pri="2"]) { background-color: var(--rc-yellow); background-image: none; color: var(--rc-yellow-ink); --text-halo: var(--rc-yellow); }
+html[data-skin="cork"] body .main .pri-picks .choice-tile:has(.pri-mark[data-pri="1"]) { background-color: var(--rc-sky); background-image: none; color: var(--rc-sky-ink); --text-halo: var(--rc-sky); }
+html[data-skin="cork"] body .main .pri-picks .choice-tile.on { box-shadow: var(--neo-inset), inset 0 0 0 3px currentColor; }
+
+html[data-skin="cork"] body .main .goal-meter {
+    background-color: var(--rc-green);
+    background-image: none;
+    color: var(--rc-green-ink);
+    --text-halo: var(--rc-green);
+}
+
+/* ───────── 출결 · 학생 기록 ───────── */
+html[data-skin="cork"] body .main button.solid-card:has(> span[style*="--st-present"]) { background-color: var(--rc-green); background-image: none; color: var(--rc-green-ink); --text-halo: var(--rc-green); }
+html[data-skin="cork"] body .main button.solid-card:has(> span[style*="--st-absent"]) { background-color: var(--rc-rose); background-image: none; color: var(--rc-rose-ink); --text-halo: var(--rc-rose); }
+html[data-skin="cork"] body .main button.solid-card:has(> span[style*="--st-late"]) { background-color: var(--rc-peach); background-image: none; color: var(--rc-peach-ink); --text-halo: var(--rc-peach); }
+html[data-skin="cork"] body .main button.solid-card:has(> span[style*="--st-early"]),
+html[data-skin="cork"] body .main button.solid-card:has(> span[style*="--st-out"]) { background-color: var(--rc-sky); background-image: none; color: var(--rc-sky-ink); --text-halo: var(--rc-sky); }
+html[data-skin="cork"] body .main button.solid-card > span[style*="--st-"] { color: inherit !important; }
+
+html[data-skin="cork"] body .main .roster-cell.has-rec {
+    background-color: var(--rc-yellow);
+    background-image: none;
+    color: var(--rc-yellow-ink);
+    --text-halo: var(--rc-yellow);
+}
+html[data-skin="cork"] body .main .roster-cell.has-rec strong,
+html[data-skin="cork"] body .main .roster-cell.has-rec .muted,
+html[data-skin="cork"] body .main .roster-cell.has-rec .roster-count { color: var(--rc-yellow-ink); }
+
+/* ───────── 설정 · 수업 도구: 이름마다 고정 색 ───────── */
+html[data-skin="cork"] body .main .settings-key[data-sec="class"],
+html[data-skin="cork"] body .main .settings-key[data-sec="roster"] { background-color: var(--rc-sky); background-image: none; color: var(--rc-sky-ink); --text-halo: var(--rc-sky); }
+html[data-skin="cork"] body .main .settings-key[data-sec="calendar"] { background-color: var(--rc-yellow); background-image: none; color: var(--rc-yellow-ink); --text-halo: var(--rc-yellow); }
+html[data-skin="cork"] body .main .settings-key[data-sec="screen"] { background-color: var(--rc-lav); background-image: none; color: var(--rc-lav-ink); --text-halo: var(--rc-lav); }
+html[data-skin="cork"] body .main .settings-key[data-sec="sound"] { background-color: var(--rc-peach); background-image: none; color: var(--rc-peach-ink); --text-halo: var(--rc-peach); }
+html[data-skin="cork"] body .main .settings-key[data-sec="todo"] { background-color: var(--rc-green); background-image: none; color: var(--rc-green-ink); --text-halo: var(--rc-green); }
+html[data-skin="cork"] body .main .settings-key[data-sec="keys"] { background-color: var(--rc-rose); background-image: none; color: var(--rc-rose-ink); --text-halo: var(--rc-rose); }
+html[data-skin="cork"] body .main .settings-key[data-sec="account"] { background-color: var(--rc-mint); background-image: none; color: var(--rc-mint-ink); --text-halo: var(--rc-mint); }
+
+html[data-skin="cork"] body .main .ct-tile[data-tool-open="timer"] { background-color: var(--rc-sky); background-image: none; color: var(--rc-sky-ink); --text-halo: var(--rc-sky); }
+html[data-skin="cork"] body .main .ct-tile[data-tool-open="lottery"] { background-color: var(--rc-yellow); background-image: none; color: var(--rc-yellow-ink); --text-halo: var(--rc-yellow); }
+html[data-skin="cork"] body .main .ct-tile[data-tool-open="wheel"] { background-color: var(--rc-lav); background-image: none; color: var(--rc-lav-ink); --text-halo: var(--rc-lav); }
+html[data-skin="cork"] body .main .ct-tile[data-tool-open="vote"] { background-color: var(--rc-green); background-image: none; color: var(--rc-green-ink); --text-halo: var(--rc-green); }
+html[data-skin="cork"] body .main .ct-tile[data-tool-open="board"] { background-color: var(--rc-peach); background-image: none; color: var(--rc-peach-ink); --text-halo: var(--rc-peach); }
+html[data-skin="cork"] body .main .ct-tile .ct-tile-hint { color: inherit; }
+
+/* ───────── 칠판 카드: 분필 테두리와 팻말 줄을 역할 색으로 ─────────
+   시간표=하늘, 일정=초록, 할 일=노랑, 기록·회의록=연보라, 쨈 메모=분홍, 퇴근=주황. 맨 위 카드·안내는 흰 분필 그대로. */
+html[data-skin="cork"] body .main .glass.home-time:not(button):not(a):not([role="button"]) { border-image: url('./skin/chalk-frame-sky.svg') 30 / 18px / 0 round; }
+html[data-skin="cork"] body .main .glass.home-event:not(button):not(a):not([role="button"]),
+html[data-skin="cork"] body .main .week-list.glass:not(button):not(a):not([role="button"]) { border-image: url('./skin/chalk-frame-green.svg') 30 / 18px / 0 round; }
+html[data-skin="cork"] body .main .glass.home-todo:not(button):not(a):not([role="button"]) { border-image: url('./skin/chalk-frame-yellow.svg') 30 / 18px / 0 round; }
+html[data-skin="cork"] body .main .glass.home-recent:not(button):not(a):not([role="button"]),
+html[data-skin="cork"] body .main .minutes-item { border-image: url('./skin/chalk-frame-lav.svg') 30 / 18px / 0 round; }
+html[data-skin="cork"] body .main .glass.home-quick:not(button):not(a):not([role="button"]) { border-image: url('./skin/chalk-frame-pink.svg') 30 / 18px / 0 round; }
+html[data-skin="cork"] body .main .glass.home-leave:not(button):not(a):not([role="button"]) { border-image: url('./skin/chalk-frame-peach.svg') 30 / 18px / 0 round; }
+html[data-skin="cork"] body .main .home-time .fold-title { --plaque-line: #AEDCF7; }
+html[data-skin="cork"] body .main .home-event .fold-title { --plaque-line: #BFE3A8; }
+html[data-skin="cork"] body .main .home-todo .fold-title { --plaque-line: #F6DD7C; }
+html[data-skin="cork"] body .main .home-recent .fold-title,
+html[data-skin="cork"] body .main .minutes-item .minutes-item-title { --plaque-line: #D9C7F7; }
+html[data-skin="cork"] body .main .home-quick .home-quick-title { --plaque-line: #F9BCC8; }
+
+/* ───────── 일반 칩·타일·화살표 단추 ─────────
+   고르지 않은 칩=하늘, 고른 칩=진한 초록+굵은 테두리, 보기 방식 타일(D-day순 등)=연보라.
+   칠판 카드·시트·할 일 줄·중요도 타일 안은 위에서 따로 정한 모양을 그대로 둡니다. */
+html[data-skin="cork"] body .main button.chip:not(.on):not([aria-pressed="true"]):not(.glass *, .hero *, .solid-card *, .fold *, .sheet *, .tip-bubble *, .todo-block *) {
+    background-color: var(--rc-sky);
+    background-image: none;
+    color: var(--rc-sky-ink);
+    --text-halo: var(--rc-sky);
+}
+html[data-skin="cork"] body .main button.chip:is(.on, [aria-pressed="true"]):not(.glass *, .hero *, .solid-card *, .fold *, .sheet *, .tip-bubble *, .todo-block *) {
+    background-color: var(--rc-green-on);
+    color: var(--rc-green-on-ink);
+    --text-halo: var(--rc-green-on);
+    box-shadow: var(--neo-inset), inset 0 0 0 3px currentColor;
+}
+html[data-skin="cork"] body .main .choice-tile:not(.on):not([aria-pressed="true"]):not(.glass *, .hero *, .solid-card *, .fold *, .sheet *, .tip-bubble *, .pri-picks *) {
+    background-color: var(--rc-lav);
+    background-image: none;
+    color: var(--rc-lav-ink);
+    --text-halo: var(--rc-lav);
+}
+html[data-skin="cork"] body .main .choice-tile:is(.on, [aria-pressed="true"]):not(.glass *, .hero *, .solid-card *, .fold *, .sheet *, .tip-bubble *, .pri-picks *) {
+    background-color: var(--rc-green-on);
+    background-image: none;
+    color: var(--rc-green-on-ink);
+    --text-halo: var(--rc-green-on);
+    box-shadow: var(--neo-inset), inset 0 0 0 3px currentColor;
+}
+html[data-skin="cork"] body [data-screen] .icon-btn:not([aria-label$="고치기"], [aria-label$="지우기"], .glass *, .hero *, .solid-card *, .fold *, .sheet *) {
+    background-color: var(--rc-sky);
+    background-image: none;
+    color: var(--rc-sky-ink);
+    --text-halo: var(--rc-sky);
+}
