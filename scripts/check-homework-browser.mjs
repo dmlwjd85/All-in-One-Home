@@ -40,7 +40,9 @@ function labelsOf(page, selector) {
 async function openDemo(width, height, hash = '#/today') {
     const page = await browser.newPage();
     page.on('dialog', (dialog) => dialog.accept());
-    /* 주말·방학에 돌려도 평일 화면으로 보도록 브라우저 시계를 다른 화면 검사와 같은 날(2026-10-23 08:42 서울)로 고정합니다. */
+    /* 주말·방학에 돌려도 평일 화면으로 보도록 브라우저 시계를 평일(2026-11-17 화 08:42 서울)로 고정합니다.
+       예시 학급의 출결 표시는 처음 연 날짜에 생겨 저장소에 남으므로, 아래 홈 카드 폭 검사에서 쓰는 날(10/23·10/24·11/18)과 겹치지 않는 날을 씁니다
+       (겹치면 그 날 출결 표시가 카드를 늘려 280·320px 기준이 어긋납니다). */
     await page.evaluateOnNewDocument((iso) => {
         const fixed = new Date(iso).valueOf();
         const NativeDate = Date;
@@ -54,7 +56,7 @@ async function openDemo(width, height, hash = '#/today') {
         FrozenDate.UTC = NativeDate.UTC;
         FrozenDate.prototype = NativeDate.prototype;
         window.Date = FrozenDate;
-    }, process.env.FIXED_NOW || '2026-10-23T08:42:00+09:00');
+    }, process.env.FIXED_NOW || '2026-11-17T08:42:00+09:00');
     await page.evaluateOnNewDocument(() => {
         localStorage.setItem('ssug-gyomu-home-fold', JSON.stringify({ time: true, todo: true, event: true, recent: true }));
         localStorage.setItem('ssug-gyomu-key-sound-notice', '1');
