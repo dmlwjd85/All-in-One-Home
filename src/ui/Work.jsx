@@ -326,12 +326,15 @@ function WorkSheet({ work, showToast, go, onClose }) {
     const [words, setWords] = useState(work.words.join(', '));
     const [color, setColor] = useState(work.color);
     const rows = readBudgetLines(text);
-    const sum = split ? rows.reduce((n, row) => n + row.amount, 0) : readAmount(total);
+    /* 세부 항목을 아직 안 적었으면 전에 적은 한 금액이 그대로입니다. */
+    const lump = readAmount(total);
+    const sum = split && rows.length ? rows.reduce((n, row) => n + row.amount, 0) : lump;
+    const gap = split && rows.length && !own.length && lump ? lump - sum : 0;
     const bad = split ? rows.filter((row) => !row.amount || !row.name) : [];
     async function save() {
         if (!name.trim()) { showToast('업무 이름을 적어 주세요.'); return; }
         const list = [...new Set(words.split(/[,\n]/).map((word) => word.trim()).filter(Boolean))];
-        const head = await patchWork(work.id, { name: name.trim(), color, total: split ? work.total : readAmount(total), words: list.length ? list : [name.trim()] });
+        const head = await patchWork(work.id, { name: name.trim(), color, total: lump, words: list.length ? list : [name.trim()] });
         if (!head.ok) { showToast(head.message || '저장하지 못했어요.'); return; }
         const next = split ? rows : [];
         if (split || own.length) {
@@ -361,6 +364,7 @@ function WorkSheet({ work, showToast, go, onClose }) {
             {split ? (<>
                 <textarea id="wk-lines" className="field" rows={5} aria-label="세부 예산 여러 줄" placeholder={'한 줄에 하나씩. 엑셀에서 붙여도 돼요.\n체육용품 구입 80만원\n운동회 운영 1,200,000'} value={text} onChange={(event) => setText(event.target.value)} />
                 {bad.length > 0 && <p className="wk-read is-over" role="status">이름이나 금액을 못 읽은 줄이 {bad.length}개 있어요: {bad.slice(0, 2).map((row) => row.name || '이름 없음').join(', ')}</p>}
+                {gap !== 0 && !bad.length && <p className="wk-read" role="status">{gap > 0 ? `적어 둔 ${won(lump)} 가운데 ${won(gap)}을 아직 안 나눴어요. 저장하면 예산은 세부 항목의 합이 돼요.` : `적어 둔 ${won(lump)}보다 ${won(-gap)} 많아요.`}</p>}
             </>) : <input id="wk-total" className="field num" inputMode="text" aria-label="예산 금액" placeholder="예: 240만원" value={total} onChange={(event) => setTotal(event.target.value)} />}
             <label className="wk-label" htmlFor="wk-words">모아 볼 낱말</label>
             <input id="wk-words" className="field" placeholder="체육, 운동회, 배구" value={words} onChange={(event) => setWords(event.target.value)} />

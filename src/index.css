@@ -792,7 +792,7 @@ body:has(.toast):has(.sheet[aria-modal="true"]) .sheet[aria-modal="true"] {
     /* 업무 카드가 있으면 '최근에 발라 둔 것' 위에 한 줄로 둡니다. */
     .home-work { grid-column: 1 / -1; grid-row: 3; }
     .home-grid:has(> .home-work) .home-recent { grid-row: 4; }
-    .home-work-rows { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); column-gap: 24px; }
+    .home-work-rows { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); column-gap: 24px; }
     .home-grid.has-leave .home-quick { grid-column: 2; }
     .home-grid.has-leave .home-leave { grid-column: 3; grid-row: 1; }
     .cell-grid.wide { grid-template-columns: repeat(7, minmax(0, 1fr)); }

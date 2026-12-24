@@ -206,3 +206,6 @@ html[data-skin="cork"] body .main .wk-state[data-state="done"] { background-colo
 
 /* 접어 둔 목록의 줄은 종이 바탕이라 칠판 글자색(종이색)을 물려받지 않게 합니다. */
 html[data-skin="cork"] body .main .past-todo-main.tap { background-color: var(--cork-paper); color: var(--cork-paper-ink); --text-halo: var(--cork-paper); text-shadow: none; }
+
+/* 업무 색 고르기: 창 안 버튼의 종이 바탕 대신 그 업무 색을 그대로 보입니다. */
+html[data-skin="cork"] body .wk-sheet .wk-color.tap { background-color: var(--wk); background-image: none; color: #1B1B1B; --text-halo: transparent; text-shadow: none; }

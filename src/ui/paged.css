@@ -2,7 +2,8 @@
 .paged-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .paged-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; }
 .paged-nav .chip { min-width: 52px; justify-content: center; font-size: 18px; }
-.paged-nav .chip:disabled { opacity: .45; }
+/* 끝 쪽 화살표: 흐리게 하면 글자 대비가 모자라, 튀어나온 그림자만 빼서 눌리지 않는 것을 보입니다. */
+.paged-nav .chip:disabled { opacity: 1; color: var(--muted); background: transparent; box-shadow: none; cursor: default; }
 .fold-list { margin-top: 12px; }
 .fold-list-head.tap { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; }
 .fold-list-title { font-weight: 700; }

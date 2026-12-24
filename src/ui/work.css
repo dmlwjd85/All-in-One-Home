@@ -92,8 +92,8 @@
 .wk-hint { margin: 6px 0; font-size: 13px; }
 .wk-sheet .detail-actions { margin-top: 16px; }
 .wk-sheet textarea { margin-top: 8px; width: 100%; }
-.wk-color { width: 44px; min-height: 44px; border-radius: 50%; background: var(--wk); color: #1B1B1B; font-size: 18px; font-weight: 700; }
-.wk-color.is-on { box-shadow: 0 0 0 3px var(--ink); }
+.wk-color.tap { width: 44px; min-height: 44px; border-radius: 50%; background: var(--wk); color: #1B1B1B; font-size: 18px; font-weight: 700; }
+.wk-color.tap.is-on { box-shadow: 0 0 0 3px var(--ink); }
 
 /* 오늘 화면 업무 카드 */
 .home-work-rows { display: grid; gap: 4px; margin-top: 8px; }

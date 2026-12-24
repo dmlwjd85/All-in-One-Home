@@ -165,8 +165,11 @@ for (const width of [390, 1280]) for (const theme of ['light', 'dark']) {
     await page.click('[data-role="work-budget"]');
     await page.waitForSelector('.wk-sheet');
     await audit('예산 창');
+    const colors = await page.evaluate(() => [...document.querySelectorAll('.wk-color')].map((el) => getComputedStyle(el).backgroundColor));
+    check(colors.length === 7 && new Set(colors).size === 7, `${width}px ${theme} 업무 색 일곱 가지가 서로 달라 보이지 않습니다: ${[...new Set(colors)].join(' ')}`);
     await page.click('[data-role="work-split"]');
     await delay(150);
+    check((await page.$eval('.wk-sheet', (el) => el.innerText)).includes('2,400,000원'), `${width}px ${theme} 세부 항목으로 바꾸면 적어 둔 예산이 사라져 보입니다.`);
     await audit('세부 예산 창');
     await page.show('#/work/work-a');
     await page.click('.wk-title');

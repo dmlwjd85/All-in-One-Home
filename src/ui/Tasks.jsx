@@ -106,7 +106,7 @@ export function Tasks() {
                 rows={inbox}
                 size={4}
                 note={staleInbox.length ? `날짜 지난 것 ${staleInbox.length}개` : '넣을지 정해 주세요'}
-                open={inbox.length > 0 && inbox.length <= 2 && !staleInbox.length}
+                open={inbox.length > 0 && inbox.length <= 2}
                 tools={staleInbox.length > 0 ? (
                     <div className="fold-list-tools">
                         <Btn className="chip" data-role="inbox-clear" onClick={async () => {
