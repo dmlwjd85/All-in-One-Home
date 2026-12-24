@@ -7,7 +7,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer from 'puppeteer-core';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { DEFAULT_ORDER, TAB_KEY, loadTabOrder, moveTab, normalizeOrder, pickTab, saveTabOrder } from '../src/ui/tabSlots.js';
+import { DEFAULT_ORDER, TAB_KEY, TAB_POOL, loadTabOrder, moveTab, normalizeOrder, pickTab, saveTabOrder } from '../src/ui/tabSlots.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const failures = [];
@@ -19,6 +19,18 @@ check(normalizeOrder(['x', 'todo', 'todo']).length === 6 && normalizeOrder([]).j
 /* 선생님 요청(11/6): 「더」 칸도 회의록 같은 다른 탭으로 바꿀 수 있어야 합니다(예전에는 마지막 칸을 다시 「더」로 덮어써서 되돌아갔어요). */
 check(normalizeOrder(['today', 'todo', 'attend', 'schedule', 'students', 'minutes']).join() === 'today,todo,attend,schedule,students,minutes', '「더」를 회의록으로 바꾸면 다시 「더」로 돌아갑니다.');
 check(/data-tbj-nomore/.test(readFileSync(new URL('../src/ui/TabBar.jsx', import.meta.url), 'utf8')), '「더」를 뺄 때 다른 메뉴 길 안내가 없습니다.');
+/* 앱에서 고를 수 있는 탭과 서버 규칙이 받는 탭이 같아야 합니다. 다르면 이 기기에서만 바뀌고 다른 기기로 이어지지 않습니다. */
+{
+    const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
+    const allowed = [...(rules.match(/t\.order\.hasOnly\(\[([^\]]*)\]\)/)?.[1] || '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+    check(allowed.slice().sort().join() === TAB_POOL.map((tab) => tab.id).sort().join(), `탭 목록과 서버 규칙이 다릅니다: 규칙 ${allowed.join()} / 앱 ${TAB_POOL.map((tab) => tab.id).join()}`);
+    check(!/t\.order\.hasAll\(/.test(rules), '서버 규칙이 꼭 있어야 하는 탭을 정해 두어, 그 탭을 빼면 올리지 못합니다.');
+}
+check(TAB_POOL.some((tab) => tab.id === 'work' && tab.href === '#/work') && normalizeOrder(['work', 'today', 'todo', 'attend', 'schedule', 'more'])[0] === 'work', '탭 고르기에 업무가 없습니다.');
+{
+    const icons = readFileSync(new URL('../src/ui/TabBar.jsx', import.meta.url), 'utf8');
+    for (const tab of TAB_POOL) check(new RegExp(`\\n\\s+${tab.id}: <>`).test(icons), `「${tab.label}」 탭의 그림이 없습니다.`);
+}
 check(pickTab(DEFAULT_ORDER, 0, 'schedule').slice(0, 4).join() === 'schedule,todo,attend,today', '이미 있는 탭을 고르면 두 칸을 맞바꾸지 않습니다.');
 check(moveTab(DEFAULT_ORDER, 0, 1).slice(0, 2).join() === 'todo,today' && moveTab(DEFAULT_ORDER, 0, -1).join() === DEFAULT_ORDER.join(), '칸 옮기기가 다릅니다.');
 {

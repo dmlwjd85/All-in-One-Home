@@ -24,6 +24,7 @@ export const TAB_POOL = [
     { id: 'neis', label: '나이스', href: '#/students/neis' },
     { id: 'settings', label: '설정', href: '#/settings' },
     { id: 'tools', label: '도구', href: '#/tools' },
+    { id: 'work', label: '업무', href: '#/work' },
 ];
 
 export const DEFAULT_ORDER = ['today', 'todo', 'attend', 'schedule', 'students', 'more'];

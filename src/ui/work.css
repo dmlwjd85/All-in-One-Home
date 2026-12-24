@@ -125,3 +125,8 @@
     .wk-ledger .wk-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
     .wk-ledger .wk-lines .chip { display: grid; gap: 0; padding: 5px 8px; line-height: 1.3; font-size: 14px; }
 }
+@media (max-width: 340px) {
+    .wk-left { font-size: 15px; letter-spacing: -.02em; }
+    .wk-sum dd { font-size: 15px; }
+}
+.wk-sum dt { white-space: nowrap; }

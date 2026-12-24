@@ -67,7 +67,7 @@ check(!/classTools|ssug-gyomu-tools/.test(src('src/lib/db.js')), '수업 도구 
 check(resolveHash('#/tools', '2026-11-19').name === 'tools' && resolveHash('#/tools/wheel', '2026-11-19').params.tool === 'wheel' && resolveHash('#/tools/zzz', '2026-11-19').replace === '#/tools', '수업 도구 주소');
 check(MENU.some(([label, href]) => label === '수업 도구' && href === '#/tools') && menuSelected('tools', '#/tools'), '메뉴에 수업 도구가 없습니다.');
 check(TAB_POOL.some((tab) => tab.id === 'tools' && tab.href === '#/tools') && normalizeOrder(['tools', 'today', 'todo', 'attend', 'schedule', 'more'])[0] === 'tools', '탭 고르기에 수업 도구가 없습니다.');
-check(/t\.order\.hasOnly\(\[[^\]]*'tools'\]\)/.test(src('firestore.rules')), '클라우드 탭 배치 규칙이 도구 탭을 받지 않습니다.');
+check(/t\.order\.hasOnly\(\[[^\]]*'tools'[^\]]*\]\)/.test(src('firestore.rules')), '클라우드 탭 배치 규칙이 도구 탭을 받지 않습니다.');
 const tabBar = src('src/ui/TabBar.jsx');
 check(/\n\s+tools: <>/.test(tabBar), '도구 탭 아이콘이 없습니다.');
 

@@ -168,13 +168,12 @@ service cloud.firestore {
         // updatedAt: 서버 시각(serverTimestamp)만
         && l.updatedAt == request.time;
     }
-    // 하단 탭바 배치(settings/tabbar): { order: 탭 아이디 6개(겹침 없음, '더' 포함), at: 고친 시각(ms), updatedAt: 서버 시각 }.
+    // 하단 탭바 배치(settings/tabbar): { order: 탭 아이디 6개(겹침 없음. '더'는 빼도 됨), at: 고친 시각(ms), updatedAt: 서버 시각 }.
     // 늦게 고친 쪽이 이기므로 at 은 서버 시각 기준 5분 뒤까지만 받습니다(시계가 빠른 기기가 늘 이기지 않게).
     function tabbarOk(t) {
       return t.keys().hasAll(['order', 'at', 'updatedAt']) && t.keys().hasOnly(['order', 'at', 'updatedAt'])
         && t.order is list && t.order.size() == 6 && t.order.toSet().size() == 6
-        && t.order.hasOnly(['today', 'todo', 'attend', 'schedule', 'students', 'more', 'minutes', 'notice', 'neis', 'settings', 'tools'])
-        && t.order.hasAll(['more'])
+        && t.order.hasOnly(['today', 'todo', 'attend', 'schedule', 'students', 'more', 'minutes', 'notice', 'neis', 'settings', 'tools', 'work'])
         && t.at is int && t.at > 0 && t.at <= request.time.toMillis() + 300000
         && t.updatedAt == request.time;
     }

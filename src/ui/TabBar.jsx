@@ -22,6 +22,7 @@ const ICONS = {
     neis: <><rect x="4" y="5" width="16" height="14" rx="2" fill="url(#tbj-pink)" /><path d="M8 10l3 3 5-5" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" /></>,
     settings: <><circle cx="12" cy="12" r="7" fill="url(#tbj-pink)" /><circle cx="12" cy="12" r="2.6" fill="#fff" /></>,
     tools: <><circle cx="12" cy="13" r="7.5" fill="url(#tbj-pink)" /><path d="M12 9v4l2.6 1.8" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" /><path d="M9.5 3.5h5" stroke="url(#tbj-pink)" strokeWidth="2.4" strokeLinecap="round" /></>,
+    work: <><path d="M9 7V5.6A1.6 1.6 0 0110.6 4h2.8A1.6 1.6 0 0115 5.6V7" stroke="url(#tbj-pink)" strokeWidth="2" strokeLinecap="round" /><rect x="3.5" y="7" width="17" height="13" rx="2.6" fill="url(#tbj-pink)" /><path d="M7.6 10.6l1.9 5.6 2.5-5.6 2.5 5.6 1.9-5.6M7 13.2h10" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none" /></>,
 };
 
 function TabIcon({ id }) {

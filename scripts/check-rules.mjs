@@ -218,7 +218,10 @@ async function tabbarSuite(env) {
     await deny('5칸', () => setDoc(ref(me), body({ order: order.slice(0, 5) })));
     await deny('겹친 칸', () => setDoc(ref(me), body({ order: ['todo', 'todo', 'attend', 'schedule', 'students', 'more'] })));
     await deny('모르는 탭', () => setDoc(ref(me), body({ order: ['hack', 'todo', 'attend', 'schedule', 'students', 'more'] })));
-    await deny('「더」 없음', () => setDoc(ref(me), body({ order: ['today', 'todo', 'attend', 'schedule', 'students', 'minutes'] })));
+    /* 앱은 「더」 칸도 다른 탭으로 바꿀 수 있습니다(11/6 선생님 요청). 규칙도 같이 받아야 다른 기기로 이어집니다. */
+    await allow('「더」 대신 다른 탭', () => setDoc(ref(me), body({ order: ['today', 'todo', 'attend', 'schedule', 'students', 'minutes'] })));
+    await allow('업무 탭', () => setDoc(ref(me), body({ order: ['today', 'todo', 'work', 'schedule', 'students', 'more'] })));
+    await allow('「더」 대신 업무 탭', () => setDoc(ref(me), body({ order: ['today', 'todo', 'attend', 'schedule', 'students', 'work'] })));
     await deny('미래 시각', () => setDoc(ref(me), body({ at: Date.now() + 3600 * 1000 })));
     await deny('시각 0', () => setDoc(ref(me), body({ at: 0 })));
     await deny('글자 시각', () => setDoc(ref(me), body({ at: '1' })));
@@ -296,7 +299,7 @@ const RULE_MUTANTS = [
     ['목표 키 제한 빼기', "&& g.keys().hasOnly(['n', 'nAt', 'days', 'updatedAt'])", ''],
     ['목표 날짜 기록 모양 빼기', "&& g.days.matches('^(20[2-9]", "&& g.days.matches('(?s).*') || g.days.matches('^(20[2-9]"],
     ['탭바 겹침 검사 빼기', "&& t.order.toSet().size() == 6", ''],
-    ['탭바 탭 이름 빼기', "&& t.order.hasOnly(['today', 'todo', 'attend', 'schedule', 'students', 'more', 'minutes', 'notice', 'neis', 'settings', 'tools'])", ''],
+    ['탭바 탭 이름 빼기', "&& t.order.hasOnly(['today', 'todo', 'attend', 'schedule', 'students', 'more', 'minutes', 'notice', 'neis', 'settings', 'tools', 'work'])", ''],
     ['탭바 미래 시각 빼기', "&& t.at <= request.time.toMillis() + 300000", ''],
     ['탭바 키 제한 빼기', "&& t.keys().hasOnly(['order', 'at', 'updatedAt'])", ''],
     ['at 검사 빼기', "&& v.at is int && v.at > 0 && v.at <= 4102444800000", ''],
