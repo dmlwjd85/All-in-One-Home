@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { applyTermTimetable } from '../lib/db.js';
 import { TERM_CHOICES, planTermFill, termDays, termRange } from '../lib/semester.js';
+import { seoulYmd } from '../lib/date.js';
+import { schoolYearOf } from '../lib/studentLog.js';
 import { Btn } from './bits.jsx';
 import { useUi } from './context.jsx';
 
@@ -8,7 +10,8 @@ import { useUi } from './context.jsx';
 export function TermFill({ data, events }) {
     const { showToast } = useUi();
     const [ask, setAsk] = useState(null);
-    const year = Number(data.profile.schoolYear) || Number(String(new Date().getFullYear()));
+    /* 학년도 설정이 지난해에 머물러 있어도 올해 수업일에 채웁니다. */
+    const year = Math.max(Number(data.profile.schoolYear) || 0, schoolYearOf(seoulYmd()));
     const edited = data.profile.ttEdited || [];
 
     async function run(choice, keepEdited) {

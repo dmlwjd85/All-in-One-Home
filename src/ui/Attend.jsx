@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { addDaysYmd, formatKoDate } from '../lib/date.js';
 import { restInfo } from '../lib/daymark.js';
-import { clearAttendDraft, flushCloudNow, joined, markChecked, setAttendance, writeAttendDraft } from '../lib/db.js';
+import { clearAttendDraft, flushCloudNow, joined, markChecked, patchAttendance, setAttendance, writeAttendDraft } from '../lib/db.js';
 import { isSensitiveText, MEMO_LOCAL_HINT } from '../lib/sensitive.js';
 import { useUi } from './context.jsx';
 import { Btn, statusBg, statusColor } from './bits.jsx';
 import { ChoiceGrid, PeriodRow } from './pickers.jsx';
 import { AttendExport } from './ClassExport.jsx';
+import { FoldList } from './PagedList.jsx';
+import { schoolYearOf } from '../lib/studentLog.js';
 
 const REASONS = ['질병', '미인정', '출석인정', '기타'];
 
@@ -109,8 +111,34 @@ export function Attend() {
                     </aside>
                 </div>
             )}
+            <PaperLeft data={data} findStudent={findStudent} showToast={showToast} go={go} />
             <AttendExport data={data} date={date} showToast={showToast} />
             {reasonFor && <ReasonSheet student={reasonFor} mark={byId.get(reasonFor.id)} date={date} onClose={() => setReasonFor(null)} />}
+        </div>
+    );
+}
+
+/** 서류 아직: 결석(질병·출석인정 등)인데 결석계·보고서를 못 받은 줄을 학년도 안에서 모두 모읍니다. 하루씩 넘겨 찾지 않아도 됩니다. */
+export function paperLeft(attendance, today) {
+    const from = `${schoolYearOf(today)}-03-01`;
+    return (attendance || []).filter((row) => row.status === '결석' && !row.paper && row.reason !== '미인정' && row.date >= from && row.date <= today)
+        .sort((a, b) => b.date.localeCompare(a.date));
+}
+function PaperLeft({ data, findStudent, showToast, go }) {
+    const { clock } = useUi();
+    const rows = paperLeft(data.attendance, clock.ymd);
+    return (
+        <div data-help="papers">
+            <FoldList id="papers" title="서류 아직" rows={rows} size={6} note="결석계·체험학습 보고서" render={(row) => {
+                const student = findStudent(row.sid);
+                return (
+                    <div key={row.id} className="paper-row">
+                        <Btn className="chip" onClick={() => go(`#/attend/${row.date}`)}><span className="num">{Number(row.date.slice(5, 7))}/{Number(row.date.slice(8))}</span></Btn>
+                        <span className="clip-two"><strong>{student?.name || '학생 미정'}</strong> {row.reason}{row.status}{row.note ? ` · ${row.note}` : ''}</span>
+                        <Btn className="chip" data-paper-got={row.id} onClick={async () => { await patchAttendance(row.date, row.sid, { paper: true }); showToast(`${student?.name || '학생'} 서류를 받은 것으로 표시했어요.`, false, { label: '되돌리기', onClick: () => patchAttendance(row.date, row.sid, { paper: false }) }); }}>받음</Btn>
+                    </div>
+                );
+            }} />
         </div>
     );
 }

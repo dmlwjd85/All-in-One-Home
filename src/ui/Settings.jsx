@@ -28,6 +28,8 @@ import { DefaultTimetable } from './DefaultTimetable.jsx';
 import { TimetableSettings } from './TimetableSettings.jsx';
 import { useUi } from './context.jsx';
 import { Btn } from './bits.jsx';
+import { YearRow } from './YearStart.jsx';
+import { helpOn, setHelpOn } from './HelpTips.jsx';
 import { TodoSettings } from './TodoSettings.jsx';
 import { GuideSheet, useOnboard } from './StorageNotice.jsx';
 import { LinksSheet } from './EduLinks.jsx';
@@ -151,6 +153,17 @@ function MealCodeSetting() {
     );
 }
 
+/** 기능 설명 말풍선 켜고 끄기(이 기기에만). */
+function HelpToggle() {
+    const [on, setOn] = useState(() => helpOn());
+    return (
+        <div className="year-row">
+            <span>기능 설명 말풍선 <span className="muted">마우스를 올리거나 길게 누르면 떠요</span></span>
+            <Btn className={on ? 'chip on' : 'chip'} aria-pressed={on ? 'true' : 'false'} data-role="help-toggle" onClick={() => { setHelpOn(!on); setOn(!on); }}>{on ? '켬' : '끔'}</Btn>
+        </div>
+    );
+}
+
 export function Settings() {
     const { data, showToast, go, openHotkeyHelp, route } = useUi();
     const sec = route?.params?.sec || '';
@@ -209,6 +222,7 @@ export function Settings() {
             <section className="glass" style={{ padding: 14 }}>
                 <h2 className="title-font" style={{ marginTop: 0 }}>학급</h2>
                 <input className="field" aria-label="학급 이름" value={className} onChange={(event) => setClassName(event.target.value)} />
+                <YearRow />
                 <p className="muted">{data.students.filter((row) => row.name).length}명이 명단에 있어요. 이름은 명단 화면에서 고쳐요.</p>
                 <label className="skin-motto-set" style={{ display: 'block', margin: '10px 0' }}>
                     <span className="muted" style={{ display: 'block', margin: '0 0 6px' }}>학급 급훈 · 교실 테마 앞벽 액자에 걸려요</span>
@@ -251,6 +265,7 @@ export function Settings() {
                     <a className="chip" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href="./fonts/OFL-JJAEMBody.txt">본문 글꼴 안내</a>
                     <a className="chip" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }} href="./fonts/OFL-extra-fonts.txt">다른 글꼴 안내</a>
                 </div>
+                <HelpToggle />
                 <div className="font-grid" role="group" aria-label="글꼴">
                     {FONT_CHOICES.map((item) => (
                         <Btn key={item.id} className={font === item.id ? 'choice-tile on' : 'choice-tile'} data-font-sample={item.id} aria-pressed={font === item.id} onClick={() => { setFont(item.id); setFontId(item.id); }}>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { saveAcademicYear } from '../lib/db.js';
 import { ACADEMIC_FIELDS, OFF_FIELD, academicProblem, academicYear, cleanYear } from '../lib/academic.js';
-import { monthCells, monthTitle } from '../lib/date.js';
+import { monthCells, monthTitle, seoulYmd } from '../lib/date.js';
+import { schoolYearOf } from '../lib/studentLog.js';
 import { Btn } from './bits.jsx';
 
 const FIELDS = [...ACADEMIC_FIELDS, OFF_FIELD];
@@ -20,7 +21,9 @@ function short(ymd) {
 
 /** 학교마다 다른 학사일정. 위에서 무엇을 넣을지 고르고, 달력에서 날짜를 한 번 누르면 들어갑니다(드롭다운·돌림판 없음). */
 export function AcademicSettings({ data, showToast }) {
-    const year = Number(data.profile.schoolYear) || 2026;
+    /* 지금 학년도가 먼저 보이고, ‹ › 로 다음 학년도 일정을 미리 넣을 수 있습니다. */
+    const base = Math.max(Number(data.profile.schoolYear) || 2026, schoolYearOf(seoulYmd()));
+    const [year, setYear] = useState(base);
     const saved = academicYear(year, data.profile.academic);
     const [row, setRow] = useState(saved);
     const [field, setField] = useState('firstStart');
@@ -71,6 +74,11 @@ export function AcademicSettings({ data, showToast }) {
     return (
         <section className="glass academic" style={{ padding: 14 }} aria-label="학사일정" data-screen="academic">
             <h2 className="title-font" style={{ marginTop: 0 }}>학사일정 ({year}학년도)</h2>
+            <div className="acad-year" role="group" aria-label="학년도 고르기">
+                <Btn className="icon-btn" aria-label="앞 학년도" disabled={year <= base - 1} onClick={() => { setYear(year - 1); setYm(`${year - 1}-03`); setField('firstStart'); }}>‹</Btn>
+                <strong className="num">{year}학년도</strong>
+                <Btn className="icon-btn" aria-label="다음 학년도" data-role="acad-next-year" disabled={year >= base + 1} onClick={() => { setYear(year + 1); setYm(`${year + 1}-03`); setField('firstStart'); }}>›</Btn>
+            </div>
             <p className="muted" style={{ marginTop: 0 }}>학교마다 개학·방학 날이 달라요. 넣을 칸을 고른 뒤 달력에서 날짜를 한 번 누르세요. 다시 누르면 지워져요. 겨울방학 뒤 2월에 다시 나오지 않는 학교는 겨울 방학식·겨울 개학일을 비우고 종업식만 넣으세요.</p>
             <div className="acad-fields" role="group" aria-label="넣을 날">
                 {FIELDS.map((item) => (

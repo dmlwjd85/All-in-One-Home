@@ -13,6 +13,7 @@ import {
 import { useUi } from './context.jsx';
 import { timeContext } from './timeContext.js';
 import { Area, Btn, Field } from './bits.jsx';
+import { PagedList } from './PagedList.jsx';
 import { DateGrid } from './pickers.jsx';
 import { addDaysYmd, startOfWeekMon } from '../lib/date.js';
 
@@ -161,9 +162,14 @@ function MinutesListView({ rows }) {
     const photoCounts = usePhotoCounts();
     const { go } = useUi();
     const draft = readMinutesDraft('new');
+    /* 회의록이 여섯 개를 넘으면 찾기 칸을 두고, 목록은 쪽으로 넘깁니다. */
+    const [query, setQuery] = useState('');
+    const word = query.trim();
+    const shown = word ? rows.filter((item) => `${minutesTitle(item)} ${item.date || ''} ${item.attendees || ''} ${item.text || ''}`.includes(word)) : rows;
     return (
         <div className="minutes" data-screen="minutes-list">
             <div className="minutes-actions">
+                {rows.length > 6 && <input className="field minutes-find" type="search" aria-label="회의록 찾기" placeholder="제목·내용으로 찾기" value={query} onChange={(event) => setQuery(event.target.value)} />}
                 <Btn className="primary-btn minutes-new" onClick={() => go('#/minutes/new')}>＋ 새 회의록</Btn>
             </div>
             {draft && (draft.title || draft.text) ? (
@@ -173,8 +179,7 @@ function MinutesListView({ rows }) {
                 </p>
             ) : null}
             {rows.length ? (
-                <ul className="minutes-list" aria-label="회의록 목록">
-                    {rows.map((item) => (
+                <PagedList as="ul" className="minutes-pages" label="회의록 목록" rows={shown} size={6} key={query} render={(item) => (
                         <li key={item.id} className="minutes-row">
                             <Btn className="minutes-item solid-card" data-id={item.id} onClick={() => go(`#/minutes/${item.id}`)}>
                                 <span className="minutes-item-title">{item.localOnly ? '🔒 ' : ''}{minutesTitle(item)}{photoCounts[`notes-${item.id}`] ? <span className="photo-mark" aria-label={`사진 ${photoCounts[`notes-${item.id}`]}장`}> 📷{photoCounts[`notes-${item.id}`]}</span> : null}</span>
@@ -188,8 +193,7 @@ function MinutesListView({ rows }) {
                                 </p>
                             ) : null}
                         </li>
-                    ))}
-                </ul>
+                )} />
             ) : (
                 <p className="muted minutes-empty">아직 회의록이 없어요. 회의가 끝나면 ‘새 회의록’으로 여러 줄을 편하게 적어 두세요.</p>
             )}

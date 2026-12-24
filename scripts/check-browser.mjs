@@ -1752,6 +1752,9 @@ try {
         await withDemo(390, 'light', async (page) => {
             await page.evaluate(() => { location.hash = '#/students/12'; });
             await page.waitForFunction(() => document.body.innerText.includes('이하은'));
+            /* 고치기·삭제는 기록을 눌러야 나옵니다(목록이 길어지지 않게). */
+            await page.waitForSelector('.log-text');
+            await page.click('.log-text');
             await page.waitForFunction(() => [...document.querySelectorAll('button')].some((el) => el.innerText.trim() === '삭제'));
             let asked = '';
             page.once('dialog', async (dialog) => {
@@ -3968,9 +3971,7 @@ try {
         const body = document.body.innerText;
         const title = [...document.querySelectorAll('h3')].find((el) => el.innerText.trim() === '지난 알림장');
         const list = [];
-        for (let el = title?.nextElementSibling; el; el = el.nextElementSibling) {
-            if (el.tagName === 'BUTTON') list.push(el.innerText.replace(/\s+/g, ' ').trim());
-        }
+        if (title) for (const el of document.querySelectorAll('.notice-past')) list.push(el.innerText.replace(/\s+/g, ' ').trim());
         const hint = [...document.querySelectorAll('p')].find((el) => el.innerText.trim() === emptyHint || el.innerText.trim() === savedHint);
         const root = document.documentElement;
         return {

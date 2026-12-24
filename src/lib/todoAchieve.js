@@ -90,6 +90,28 @@ export function sortTodos(rows, mode = 'dday') {
     });
 }
 
+/**
+ * 할 일 화면에 보일 것과 접어 둘 것을 나눕니다(1년 쓰면 끝낸 할 일이 수백 개라 모두 펼치면 화면이 끝없이 길어집니다).
+ *  - 오늘: 못 끝낸 것(마감 없음·오늘·지난 마감) + 오늘 끝낸 것(잘못 눌렀을 때 바로 풀 수 있게)
+ *  - 이번 주·나중에: 못 끝낸 것, 그리고 오늘 끝낸 것
+ *  - 지난 할 일: 오늘보다 앞서 끝낸 것. 최근에 끝낸 것부터.
+ */
+export function splitTodos(rows, { today = '', weekEnd = '', mode = 'dday' } = {}) {
+    const past = [];
+    const live = [];
+    for (const row of rows || []) {
+        const doneDay = row?.done ? (row.doneOn || (row.due && row.due < today ? row.due : '')) : '';
+        if (row?.done && doneDay && doneDay < today) past.push(row);
+        else live.push(row);
+    }
+    return {
+        today: sortTodos(live.filter((row) => !row.due || row.due <= today), mode),
+        week: sortTodos(live.filter((row) => row.due > today && row.due <= weekEnd), mode),
+        later: sortTodos(live.filter((row) => row.due > weekEnd && row.due > today), mode),
+        past: past.sort((a, b) => String(b.doneOn || b.due || '').localeCompare(String(a.doneOn || a.due || '')) || String(b.doneHm || '').localeCompare(String(a.doneHm || ''))),
+    };
+}
+
 export function normalizeSort(v) { return v === 'pri' ? 'pri' : 'dday'; }
 
 /* ── 목표 ── */

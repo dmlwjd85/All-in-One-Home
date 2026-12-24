@@ -27,6 +27,9 @@ import { AllergyBanner } from './StudentCard.jsx';
 import { pickHomeTip } from '../lib/homeTips.js';
 import { StorageNotice } from './StorageNotice.jsx';
 import { HomeLinks } from './EduLinks.jsx';
+import { YearStartNotice } from './YearStart.jsx';
+import { WorkHomeCard } from './WorkHome.jsx';
+import { splitTodos } from '../lib/todoAchieve.js';
 
 export function Home() {
     const { data, go, showToast } = useUi();
@@ -57,6 +60,11 @@ export function Home() {
     const count = data.students.length || data.profile.classSize;
     const todos = joined(data, 'todos');
     const left = todos.filter((row) => !row.done).length;
+    /* 오늘 할 일 카드: 골라 주셔야 하는 충돌 사본이 맨 앞, 그다음 못 끝낸 것부터 마감이 가까운 차례로, 그다음 오늘 끝낸 것. 지난 것은 넣지 않습니다. */
+    const split = splitTodos(todos, { today: clock.ymd, weekEnd: '9999-12-31' });
+    const waiting = [...split.today, ...split.week].filter((row) => !row.done);
+    const clash = (row) => splitConflict(row.title).conflict;
+    const todoShow = [...waiting.filter(clash), ...waiting.filter((row) => !clash(row)), ...split.today.filter((row) => row.done)];
     /* 홈 안내 한 줄(PR #60): 날짜마다 돌고, 출결 전·할 일·시간대·요일에 맞춰 고릅니다. */
     const weekday = new Date(`${clock.ymd}T00:00:00Z`).getUTCDay();
     const tip = pickHomeTip({ ymd: clock.ymd, hm: clock.hm, checked, left, weekday });
@@ -91,7 +99,7 @@ export function Home() {
 
     /* 접힌 카드에 보일 한 줄 요약 */
     const sumTime = todayRest.off ? '오늘은 수업이 없어요' : (strip.filter((slot) => slot.label).map((slot) => slot.label).join(' · ') || `${local.count}교시`);
-    const sumTodo = todos.length ? <TodoTitle className="fold-sum-todo" lead={`${left}개 남음 · `} title={todos.find((row) => !row.done)?.title || todos[0].title} /> : '오늘 발라 둔 할 일이 없어요';
+    const sumTodo = todos.length ? <TodoTitle className="fold-sum-todo" lead={`${left}개 남음 · `} title={todoShow[0]?.title || '모두 끝냈어요'} /> : '오늘 발라 둔 할 일이 없어요';
     const sumEvent = events.length || googleWeek.length
         ? `${events[0] ? `${weekdayKo(events[0].date)} ${Number(events[0].date.slice(5, 7))}/${Number(events[0].date.slice(8))} ${events[0].title}` : googleWeek[0].title}${events.length + googleWeek.length > 1 ? ` 외 ${events.length + googleWeek.length - 1}` : ''}`
         : '이번 주 일정은 아직 없어요';
@@ -132,6 +140,7 @@ export function Home() {
         <>
         {/* G1 시안 B: 자료 저장·보호 안내는 오늘 화면 맨 위 접는 카드입니다(칸 배치 grid 밖). */}
         <StorageNotice />
+        <YearStartNotice />
         <AllergyBanner />
         <div className={timer || setup ? 'home-grid has-leave' : 'home-grid'}>
             <section className="hero home-hero">
@@ -202,20 +211,20 @@ export function Home() {
             {!lead && timeCard}
             <MealCard notes={joined(data, 'notes')} today={clock.ymd} hidden={todayRest.off} />
 
-            <FoldCard id="todo" className="home-todo" title={`오늘 할 일${todos.length ? ` ${todos.length}` : ``}`} summary={sumTodo} action={<Btn onClick={() => go('#/todo')} style={{ color: 'var(--accent)', fontWeight: 800 }}>모두 보기</Btn>}>
+            <FoldCard id="todo" className="home-todo" title={`오늘 할 일${left ? ` ${left}` : ``}`} summary={sumTodo} action={<Btn onClick={() => go('#/todo')} style={{ color: 'var(--accent)', fontWeight: 800 }}>모두 보기</Btn>}>
                 <div className="fold-hide" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <h3 style={{ margin: 0, fontSize: 16 }}>오늘 할 일</h3>
                     <Btn onClick={() => go('#/todo')} style={{ color: 'var(--accent)', fontWeight: 800 }}>모두 보기</Btn>
                 </div>
                 <div style={{ display: 'grid', gap: 8, marginTop: 8 }}>
-                    {todos.slice(0, 3).map((row) => (
+                    {todoShow.slice(0, 3).map((row) => (
                         <Btn key={row.id} className="home-line" data-home-todo="1" aria-label={`할 일 자세히: ${splitConflict(row.title).conflict ? `충돌 사본, ${splitConflict(row.title).title}` : row.title}`} onClick={() => setDetail({ kind: 'todo', id: row.id })}>
                             <TodoTitle className="home-line-text" lead={`${row.done ? '☑' : '☐'} `} mark={<OriginMark row={row} />} title={row.title} />
                             {row.of ? <span className="muted num" style={{ flex: 'none' }}>{row.of}명 중 {row.got}명</span> : <span className={`num${row.due ? ' todo-due' : ' muted'}`} style={{ flex: 'none' }}>{row.due ? dueLabel(row.due, clock.ymd) : ''}</span>}
                         </Btn>
                     ))}
                     {follows.map((row) => <p key={row.id} style={{ margin: 0 }}>다시 보기 · {studentName(data.students, row.sid) || '상담'}</p>)}
-                    {!todos.length && <p className="muted" style={{ margin: 0 }}>오늘 발라 둔 할 일이 없어요.</p>}
+                    {!todoShow.length && <p className="muted" style={{ margin: 0 }}>{todos.length ? '남은 할 일이 없어요.' : '오늘 발라 둔 할 일이 없어요.'}</p>}
                     {(data.inbox || []).length > 0 && (
                         <Btn onClick={() => go('#/todo')} style={{ justifyContent: 'flex-start', minHeight: 44, fontWeight: 800 }}>임시보관함 {(data.inbox || []).length}개</Btn>
                     )}
@@ -243,6 +252,8 @@ export function Home() {
                     {!events.length && !googleWeek.length && <p className="muted" style={{ margin: 0 }}>이번 주 일정은 아직 없어요.</p>}
                 </div>
             </FoldCard>
+
+            <WorkHomeCard />
 
             <FoldCard id="recent" className="home-recent" title="최근에 발라 둔 것" summary={sumRecent}>
                 <h3 className="fold-hide" style={{ margin: '0 0 8px', fontSize: 16 }}>최근에 발라 둔 것</h3>

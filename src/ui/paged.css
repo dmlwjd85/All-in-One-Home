@@ -1,0 +1,65 @@
+/* 쌓이는 목록: 화면을 늘리지 않고 쪽으로 넘기고, 지난 것은 한 줄로 접어 둡니다. */
+.paged-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.paged-nav { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 8px; }
+.paged-nav .chip { min-width: 52px; justify-content: center; font-size: 18px; }
+.paged-nav .chip:disabled { opacity: .45; }
+.fold-list { margin-top: 12px; }
+.fold-list-head.tap { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; }
+.fold-list-title { font-weight: 700; }
+.fold-list-note { font-weight: 500; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-list-head > span:last-child { margin-left: auto; }
+.fold-list-body { margin-top: 8px; }
+.fold-list-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+/* 내용은 두 줄까지 줄을 바꿔 보여 주고, 그보다 긴 글만 자릅니다. 한 줄로 자르는 것은 달력처럼 좁은 칸에서만 씁니다. */
+.clip-two { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; min-width: 0; overflow-wrap: anywhere; }
+.clip-one { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* 임시보관함 한 줄 */
+.inbox-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+.inbox-row .todo-main { min-height: 48px; display: grid; gap: 2px; }
+.inbox-row .inbox-when { font-size: 12px; font-weight: 500; }
+
+/* 지난 할 일·다시 볼 상담 한 줄 */
+.past-todo { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.past-todo-main.tap { min-height: 44px; min-width: 0; text-align: left; justify-content: flex-start; padding: 6px 10px; border-radius: 12px; background: var(--bg); color: var(--ink); box-shadow: var(--neo-raise-sm); font-weight: 500; }
+.follow-row.tap { width: 100%; display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px; align-items: center; }
+
+/* 메모 한 장: 세 줄까지 보이고, 누르면 펼칩니다. */
+.note-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 8px 8px 8px 12px; }
+.note-text.tap { text-align: left; justify-content: flex-start; min-height: 44px; min-width: 0; }
+.note-text > span { white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-text.is-short > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+
+.notice-past.tap { padding: 8px 12px; text-align: left; display: grid; gap: 2px; min-height: 56px; }
+
+/* 학생 한 명: 적는 칸, 종류(개수), 기간·차례·복사가 한 묶음입니다. 기록 단추(고치기 등)는 글을 눌렀을 때만 나옵니다. */
+.log-write { display: grid; gap: 8px; }
+.log-write-kinds, .log-kinds, .log-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.log-kinds, .log-tools { margin-top: 8px; }
+.log-tools .primary-btn { margin-left: auto; }
+.log-neis { font-size: 12px; font-weight: 500; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.log-text.tap { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; font-weight: 500; }
+.log-text > span:first-child { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.log-more { flex: none; font-size: 20px; line-height: 1; opacity: .7; }
+.log-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.log-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+@media (min-width: 720px) { .log-write { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
+.neis-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+
+/* 새 학년 시작 */
+.year-start-note { padding: 12px 14px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.year-start-note p { margin: 0; }
+.year-start-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.year-steps { display: grid; gap: 14px; padding-left: 22px; margin: 12px 0; }
+.year-steps li > * { margin-bottom: 6px; }
+.year-steps li > strong, .year-steps li > label { display: block; }
+.year-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0; }
+
+/* 출결 서류 아직 */
+.paper-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+
+/* 알레르기 묶음을 접어 두어도 학생 이름 바로 아래에 늘 보입니다. */
+.card-allergy.tap { display: flex; gap: 8px; align-items: center; text-align: left; padding: 8px 12px; border-radius: 12px; background: #FFE3B8; color: #5B2C00; --text-halo: #FFE3B8; font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+.dark .card-allergy.tap { background: #5B3A10; color: #FFE9C7; --text-halo: #5B3A10; }
+
+.acad-year { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }

@@ -1,0 +1,10 @@
+/* 기능 설명 말풍선. 누르기를 가리지 않게 손가락·마우스를 받지 않습니다. */
+.help-tip {
+    position: fixed; z-index: 400; left: 8px; top: 8px; opacity: 0;
+    max-width: min(300px, calc(100vw - 16px)); padding: 10px 14px; border-radius: 10px;
+    background: #FFF8E1; color: #2A2418; border: 2px solid #8B5E3C;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, .35); pointer-events: none;
+    font-size: 15px; line-height: 1.5; font-weight: 500; word-break: keep-all; overflow-wrap: anywhere; text-shadow: none;
+}
+.help-tip strong { display: block; font-size: 15px; font-weight: 700; }
+html[data-skin="cork"] .help-tip, html[data-skin="cork"] .help-tip * { --text-halo: #FFF8E1; }

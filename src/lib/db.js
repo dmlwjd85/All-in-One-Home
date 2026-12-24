@@ -20,6 +20,9 @@ import { planMigration, readLegacyStorage } from './migrate.js';
 import { CLOUD_COLLECTIONS, LWW_NAMES, TOMB_KEEP_MS, clearTombs, deleteUserDoc, fingerprint, measureServerClock, peekMinutes, peekTodos, printDigest, pullUserData, pushUserData, rowMark, sweepTombs, syncAvailable, unchangedSincePush, watchTodos, writeTombs } from './cloud.js';
 import { blockedAsSensitive, cloudRowId, fromCloudRow, legacyWorkAt, localSettingAts, PERIOD_KEYS, SWEEP_COLLECTIONS, toCloudRow, WORK_KEYS } from './cloudShape.js';
 import { addDaysYmd, dayKeyFromYmd, isValidYmd, seoulParts, seoulYmd } from './date.js';
+import { repeatDates, seriesOf } from './repeat.js';
+import { schoolYearOf } from './studentLog.js';
+import { trimEdited } from './yearStart.js';
 import { foldLegacyIntoHomework, homeworkProblem, isHomeworkCheck, isLegacyHomeworkNote, mergeHomework, newHomework } from './homework.js';
 import { isActiveStudent, parseRoster, planRoster } from './roster.js';
 import { groupRecordId, newGroupId } from './nameLink.js';
@@ -50,7 +53,8 @@ export function emptyState() {
     return {
         profile: {
             className: '',
-            schoolYear: 2026,
+            /* 처음 시작한 날의 학년도. 새 학년으로 넘길 때는 startSchoolYear 가 바꿉니다. */
+            schoolYear: Math.max(2026, schoolYearOf(seoulYmd())),
             classSize: 0,
             periodStarts: [...DEFAULT_PERIODS],
             theme: 'system',
@@ -218,7 +222,8 @@ async function writeVaults(copy) {
 }
 
 function persist() {
-    const copy = structuredClone(state);
+    /* state 는 제자리에서 고치지 않고 늘 새 것으로 바꿔 끼우므로(update) 여기서 또 베끼지 않습니다. IndexedDB 가 넣을 때 스스로 베낍니다. */
+    const copy = state;
     const run = persistQueue.then(() => writeVaults(copy));
     persistQueue = run.then(() => undefined, () => undefined);
     return run;
@@ -381,7 +386,8 @@ function updateFromCloud(recipe) {
 export async function update(recipe, { undoable = false } = {}) {
     /* 일부 받기에서 합친 것인지(뒤이은 올리기가 칩 시각을 바꾸지 않게). await 전에 봅니다. */
     const quiet = fromCloud > 0 && partialAbsorb > 0;
-    const previous = structuredClone(state);
+    /* 고칠 것은 베낀 쪽(draft)이고 previous 는 읽기만 합니다. 한 해 쌓인 자료를 두 번 베끼지 않게 합니다. */
+    const previous = state;
     const next = recipe(structuredClone(state)) || state;
     if (undoable) undoStack = [...undoStack.slice(-4), { state: previous, touch: homeworkUndoTouch(previous, next) }];
     if (next !== previous && next?.profile) bumpSettingAts(next.profile, previous.profile);
@@ -1109,6 +1115,12 @@ function absorbCloud(draft, remote, seen = null) {
     absorbLeave(remote.leave);
         absorbTabbar(remote.tabbar);
     absorbGoals(draft, remote.goal);
+    /* 다른 기기에서 새 학년을 시작했으면(학년도가 더 큼) 학급 이름·인원도 그쪽을 따릅니다. 거꾸로 옛 학년도로 돌아가지는 않습니다. */
+    if (Number(remote.profile?.schoolYear) > Number(draft.profile.schoolYear)) {
+        draft.profile.schoolYear = Number(remote.profile.schoolYear);
+        if (remote.profile.className) draft.profile.className = remote.profile.className;
+        draft.profile.classSize = Number(remote.profile.classSize) || 0;
+    }
     if (remote.profile?.className && !draft.profile.className) draft.profile.className = remote.profile.className;
     if (remote.profile?.classSize && !draft.profile.classSize) draft.profile.classSize = remote.profile.classSize;
     if ((remote.students || []).length || remote.profile?.className) {
@@ -1513,12 +1525,17 @@ export async function saveQuick(input, now = new Date()) {
             if (/^([01]\d|2[0-3]):[0-5]\d$/.test(input.endTime || '')) row.endTime = input.endTime;
             /* 「10:30~11:20」처럼 본문에서 읽은 범위는 끝 시각도 둡니다(시작을 따로 고른 경우는 빼요). */
             else if (input.endTime === undefined && paste.endTime && row.time === paste.time && paste.endTime > row.time) row.endTime = paste.endTime;
-            put(local ? draft.local.events : draft.events, row);
+            /* 반복 일정: 같은 묶음 아이디(rep…-순번)로 날마다 한 줄씩 둡니다. 클라우드 칸은 그대로라 규칙을 바꾸지 않아도 이어집니다. */
+            const days = input.repeat ? repeatDates(date, input.repeat, { events: [...draft.events, ...draft.local.events] }) : [date];
+            if (days.length > 1) {
+                const series = `rep${now.getTime().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+                days.slice().reverse().forEach((day, back) => put(local ? draft.local.events : draft.events, { ...row, id: `${series}-${days.length - back}`, date: day }));
+            } else put(local ? draft.local.events : draft.events, row);
             /* 시각이 있으면 안내 글에도 적어, 노란 카드에서 고른 시각(예: 저녁 오후 6시)이 들어갔는지 바로 보입니다. */
             const clockLabel = !row.time ? '' : row.endTime
                 ? `${alarmTimeLabel(row.time)}부터 ${alarmTimeLabel(row.endTime)}까지예요.`
                 : `${alarmTimeLabel(row.time)} 시작이에요.`;
-            message = clockLabel ? `일정에 넣었어요. ${clockLabel}` : '일정에 넣었어요.';
+            message = days.length > 1 ? `반복 일정 ${days.length}개를 넣었어요. ${days[days.length - 1].slice(5).replace('-', '/')}까지예요.` : clockLabel ? `일정에 넣었어요. ${clockLabel}` : '일정에 넣었어요.';
         } else if (kind === '알림장') {
             const prev = (local ? draft.local.notices : draft.notices).find((item) => item.date === date);
             const row = { ...base, id: date, date, text: String(prev?.text || '').trim() ? `${prev.text}\n${text}` : text };
@@ -2004,6 +2021,38 @@ export async function dropInbox(id) {
     return { ok: true, message: '임시보관함에서 지웠어요.' };
 }
 
+/** 임시보관함 여러 줄을 한 번에 비웁니다(지난 날짜 정리). 되돌리기 한 번으로 모두 돌아옵니다. */
+export async function dropInboxMany(ids = []) {
+    const targets = new Set(ids.map(inboxId).filter(Boolean));
+    if (!targets.size) return { ok: false, message: '비울 항목이 없어요.', count: 0 };
+    const failed = await update((draft) => {
+        draft.inbox = (draft.inbox || []).filter((row) => !targets.has(row.id));
+        return draft;
+    }, { undoable: true });
+    if (failed?.storageFailed) return { ok: false, storageFailed: true, message: failed.message, count: 0 };
+    for (const target of targets) {
+        await rememberDropped(target);
+        if (state.auth?.uid) deleteUserDoc(state.auth.uid, 'inbox', target, { memoryOnly: memoryOnly || state.profile.sharedPc }).catch(() => {});
+    }
+    return { ok: true, count: targets.size, message: `${targets.size}개를 비웠어요.` };
+}
+
+/** 할 일 여러 줄을 한 번에 지웁니다(지난 할 일 비우기). 되돌리기 한 번으로 모두 돌아옵니다. */
+export async function removeTodos(ids = []) {
+    const targets = new Set(ids.map(String));
+    if (!targets.size) return { ok: true, count: 0 };
+    noteMinutesGone([...targets]);
+    unnoteMinutesTidied([...targets]);
+    const failed = await update((draft) => {
+        for (const item of draft.todos || []) if (targets.has(String(item.id))) forgetRow('todos', item);
+        draft.todos = (draft.todos || []).filter((item) => !targets.has(String(item.id)));
+        if (draft.local?.todos) draft.local.todos = draft.local.todos.filter((item) => !targets.has(String(item.id)));
+        return draft;
+    }, { undoable: true });
+    if (failed?.storageFailed) return failed;
+    return { ok: true, count: targets.size };
+}
+
 export async function promoteInbox(id) {
     const target = inboxId(id);
     const item = (state.inbox || []).find((row) => row.id === target);
@@ -2319,6 +2368,22 @@ export async function removeItem(bucket, id) {
     }, { undoable: true });
 }
 
+/** 반복 일정에서 이 날과 그 뒤를 모두 지웁니다. 앞의 것은 남깁니다. */
+export async function removeSeriesFrom(row) {
+    const series = seriesOf(row?.id);
+    if (!series) return removeItem('events', row?.id);
+    const hit = (item) => seriesOf(item?.id) === series && item.date >= row.date;
+    let count = 0;
+    const failed = await update((draft) => {
+        for (const item of draft.events || []) if (hit(item)) { forgetRow('events', item); count += 1; }
+        count += (draft.local.events || []).filter(hit).length;
+        draft.events = (draft.events || []).filter((item) => !hit(item));
+        draft.local.events = (draft.local.events || []).filter((item) => !hit(item));
+        return draft;
+    }, { undoable: true });
+    return failed?.storageFailed ? failed : { ok: true, count };
+}
+
 /* 과제 체크는 homework 컬렉션입니다. 옛 노트(hw-/hx-)가 있으면 그 문서로 옮기고 노트에서는 지웁니다. */
 function mergeHomeworkBucket(local = [], remote = []) {
     const byId = new Map((local || []).filter((row) => row?.id).map((row) => [row.id, row]));
@@ -2433,6 +2498,22 @@ function touchHomework(row, recipe, at) {
     const next = recipe({ ...row, checks: { ...(row.checks || {}) }, roster: [...(row.roster || [])] });
     next.editAt = at;
     return next;
+}
+
+/**
+ * 앱이 모양을 정해 둔 메모 한 장(업무·예산, 평가 기록)을 저장합니다. local: 이 기기에만 둘지.
+ * 되돌리기는 화면이 거꾸로 고치는 방식으로 합니다(통째 되돌리기는 다른 기기에서 합친 줄을 되살리거나 지울 수 있어 쓰지 않음).
+ */
+export async function saveBoxNote(row, { local = false } = {}) {
+    const from = (state.notes || []).some((item) => item?.id === row.id) ? 'cloud'
+        : (state.local?.notes || []).some((item) => item?.id === row.id) ? 'local' : undefined;
+    const sensitive = local || isSensitiveText(row.text, row.tags) || isSensitiveText(row.title);
+    const failed = await update((draft) => {
+        relocate(draft, 'notes', row, sensitive, from);
+        return draft;
+    });
+    if (failed?.storageFailed) return { ok: false, storageFailed: true, message: failed.message };
+    return { ok: true, local: sensitive, moved: from === 'cloud' && sensitive };
 }
 
 export async function addHomework(title, date, id, roster = []) {
@@ -2644,6 +2725,27 @@ export async function replaceRoster(input, { keep = [] } = {}) {
     });
     if (failed?.storageFailed) return failed;
     return { ...parsed, changes };
+}
+
+/**
+ * 새 학년도 시작. 지우는 것은 없습니다: 지금 명단은 지난 명단(active: false)으로 옮기고(keepRoster 면 그대로), 학년도와 학급 이름만 바꿉니다.
+ * 기록·출결은 학생 아이디에 매여 있어 새 반 학생과 섞이지 않습니다.
+ */
+export async function startSchoolYear({ year, className = '', keepRoster = false } = {}) {
+    const next = Number(year) || 0;
+    if (next < 2024 || next > 2099) return { ok: false, message: '학년도가 맞지 않아요.' };
+    const failed = await update((draft) => {
+        draft.profile.schoolYear = next;
+        if (className) draft.profile.className = className.slice(0, 30);
+        draft.profile.ttEdited = trimEdited(draft.profile.ttEdited, next);
+        if (!keepRoster) {
+            draft.students = draft.students.map((row) => (isActiveStudent(row) ? { ...row, active: false } : row));
+            draft.profile.classSize = 0;
+        }
+        return draft;
+    }, { undoable: true });
+    if (failed?.storageFailed) return failed;
+    return { ok: true };
 }
 
 export async function setTimetable(day, period, subject, specialist) {
@@ -3707,7 +3809,7 @@ export async function setAuth(auth) {
         }
     }
     state = { ...state, auth: next };
-    if (next) state.profile.guest = false;
+    if (next) state = { ...state, profile: { ...state.profile, guest: false } };
     if (next?.uid) rememberCloudUid(next.uid);
     /* 동기화 칩: 로그인 여부를 알았고, 이 계정의 마지막 동기화 시각과 지우기 대기열 수를 알려 줍니다. */
     syncAuthKnown();

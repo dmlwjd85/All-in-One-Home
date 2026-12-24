@@ -68,10 +68,17 @@ ok(!('allergy' in toCloudRow('students', { id: 's3', no: 3, name: '김하늘' })
 /* 배치: 접기·순서 */
 const { CARD_SECTIONS, cleanCardLayout, moveSection } = await import('../src/ui/cardLayout.js');
 const first = cleanCardLayout(null);
-ok(first.order.join() === CARD_SECTIONS.map((s) => s.id).join() && first.folded.includes('contacts') && !first.folded.includes('allergy'), '처음 배치');
+ok(first.order.join() === ['records', ...CARD_SECTIONS.map((s) => s.id).filter((id) => id !== 'records')].join() && first.folded.join() === CARD_SECTIONS.map((s) => s.id).filter((id) => id !== 'records').join(), '처음에는 기록이 맨 위에 펼쳐지고 나머지는 접혀 있어야 합니다.');
+{
+    /* 선생님이 이미 바꿔 둔 배치는 새 기본값으로 덮지 않습니다. */
+    const kept = cleanCardLayout({ order: ['basic', 'allergy', 'contacts', 'health', 'family', 'etc', 'records'], folded: ['contacts'] });
+    ok(kept.order[0] === 'basic' && kept.order.at(-1) === 'records' && kept.folded.join() === 'contacts', '저장해 둔 학생카드 배치를 새 기본값으로 덮었습니다.');
+}
+/* 접어 두어도 알레르기는 맨 위에 늘 보입니다. */
+ok(readFileSync(new URL('../src/ui/StudentCard.jsx', import.meta.url), 'utf8').includes('data-role="allergy-strip"'), '알레르기를 접으면 학생 화면에서 보이지 않습니다.');
 const odd = cleanCardLayout({ order: ['records', 'records', '없는것', 'allergy'], folded: ['basic', '없는것'] });
 ok(odd.order[0] === 'records' && odd.order[1] === 'allergy' && odd.order.length === CARD_SECTIONS.length && odd.folded.join() === 'basic', `깨진 배치 고치기: ${JSON.stringify(odd)}`);
-ok(moveSection(first, 'records', -1).order.indexOf('records') === first.order.length - 2 && moveSection(first, 'basic', -1) === first, '위아래 옮기기');
+ok(moveSection(first, 'records', 1).order.indexOf('records') === 1 && moveSection(first, 'records', -1) === first, '위아래 옮기기');
 
 const read = (p) => readFileSync(p, 'utf8');
 const card = read('src/ui/StudentCard.jsx');

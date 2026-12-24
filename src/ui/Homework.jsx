@@ -9,6 +9,7 @@ import { useUi } from './context.jsx';
 import { Btn, Field } from './bits.jsx';
 import { DateGrid } from './pickers.jsx';
 import { tapHandlers } from './tapGuard.js';
+import { PagedList } from './PagedList.jsx';
 
 /** 스크롤과 탭을 가리고, click만 보내는 입력도 받습니다. */
 function TapBtn({ onTap, className = '', children, ...props }) {
@@ -110,15 +111,13 @@ function HomeworkList({ notes, students, today, go, showToast }) {
                 ) : null}
                 <Btn className="primary-btn block" data-role="hw-add" disabled={!title.trim()} onClick={add}>추가</Btn>
             </form>
-            <Field className="field hw-find" aria-label="과제 찾기" placeholder="과제 이름 찾기" value={query} onChange={(event) => setQuery(event.target.value)} />
-            <div className="hw-cards" role="list" aria-label="과제 목록">
-                {rows.map((row) => (
-                    <TapBtn key={row.id} block className="solid-card hw-card" data-role="hw-open" data-hw-id={row.id} aria-label={`${homeworkTitle(row)}, ${dueLine(row, today, students)}`} onTap={() => go(`#/homework/${row.id}`)}>
-                        <span className="hw-card-title">{row.localOnly ? '🔒 ' : ''}{homeworkTitle(row)}</span>
-                        <span className="hw-card-meta">{dueLine(row, today, students)}</span>
-                    </TapBtn>
-                ))}
-            </div>
+            {(notes.length > 5 || query) && <Field className="field hw-find" aria-label="과제 찾기" placeholder="과제 이름 찾기" value={query} onChange={(event) => setQuery(event.target.value)} />}
+            <PagedList className="hw-cards" label="과제 목록" rows={rows} size={8} key={showPast ? 'past' : 'now'} render={(row) => (
+                <TapBtn key={row.id} block className="solid-card hw-card" data-role="hw-open" data-hw-id={row.id} aria-label={`${homeworkTitle(row)}, ${dueLine(row, today, students)}`} onTap={() => go(`#/homework/${row.id}`)}>
+                    <span className="hw-card-title">{row.localOnly ? '🔒 ' : ''}{homeworkTitle(row)}</span>
+                    <span className="hw-card-meta">{dueLine(row, today, students)}</span>
+                </TapBtn>
+            )} />
             {!query && past.length > 0 && (
                 <Btn className="chip" data-role="hw-past" aria-expanded={showPast ? 'true' : 'false'} onClick={() => setShowPast((value) => !value)}>
                     {showPast ? '지난 과제 접기' : `지난 과제 ${past.length}개`}

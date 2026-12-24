@@ -165,6 +165,12 @@ export function StudentCard({ student, recordSummary = '', children }) {
     };
     return (
         <div className="student-card" data-role="student-card">
+            {layout.folded.includes('allergy') && summary.allergy !== '없음' ? (
+                <Btn block className="card-allergy" data-role="allergy-strip" onClick={() => toggle('allergy')}>
+                    <span aria-hidden="true">⚠</span>
+                    <span>알레르기 {summary.allergy}{todayHit ? ` · 오늘 급식 ${todayHit.items.map((item) => item.name).join(', ')}` : ''}</span>
+                </Btn>
+            ) : null}
             {layout.order.map((id, index) => {
                 const meta = CARD_SECTIONS.find((s) => s.id === id);
                 return (

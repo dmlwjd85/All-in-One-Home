@@ -7,6 +7,7 @@
     align-items: center;
 }
 .date-block.has-weather > :not(.top-weather) { grid-column: 1; }
+.date-block.has-weather > .kicker { white-space: nowrap; }
 .date-block.has-weather > .top-weather { grid-column: 2; grid-row: 1 / span 3; }
 .top-weather {
     display: inline-flex;
@@ -47,6 +48,8 @@
     .top-weather .tw-ico { font-size: 15px; }
     .top-weather .tw-temp { font-size: 14px; }
     .top-weather .tw-label { display: none; }
+    /* 지역을 아직 안 골랐을 때: 좁은 칸에서 '2월'이 두 줄로 접히지 않게 '날씨'만 보입니다. */
+    .top-weather .tw-ask-place { display: none; }
     .top-weather .tw-text,
     .top-weather .tw-place { flex: none; overflow: visible; }
 }

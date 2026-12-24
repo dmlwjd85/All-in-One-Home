@@ -64,9 +64,10 @@ if (!chrome || !puppeteer) {
             const first = await page.evaluate(() => {
                 const b = document.querySelector('[data-role="top-weather"]'); const r = b.getBoundingClientRect();
                 const p = document.querySelector('.date-block p'); const lh = parseFloat(getComputedStyle(p).lineHeight) || 18;
-                return { text: b.innerText.replace(/\s+/g, ' '), w: r.width, h: r.height, calls: window.__calls.length, subLines: Math.round(p.getBoundingClientRect().height / lh), block: document.querySelector('.date-block').getBoundingClientRect().height };
+                return { text: b.innerText.replace(/\s+/g, ' '), name: b.getAttribute('aria-label') || '', w: r.width, h: r.height, calls: window.__calls.length, subLines: Math.round(p.getBoundingClientRect().height / lh), block: document.querySelector('.date-block').getBoundingClientRect().height };
             });
-            check(first.text.includes('지역 고르기') && first.calls === 0, `${label} 지역을 정하기 전에는 바깥에 묻지 않고 '지역 고르기'를 보여야 합니다: ${JSON.stringify(first)}`);
+            /* 휴대폰 칸은 좁아 「날씨」만 보이고, 읽어 주는 이름에는 늘 지역 고르기가 있습니다. */
+            check((width < 720 ? first.text.includes('날씨') : first.text.includes('지역 고르기')) && first.name.includes('지역 고르기') && first.calls === 0, `${label} 지역을 정하기 전에는 바깥에 묻지 않고 '지역 고르기'를 보여야 합니다: ${JSON.stringify(first)}`);
             check(first.w >= 43.5 && first.h >= 43.5, `${label} 날씨 단추가 44px보다 작습니다: ${JSON.stringify(first)}`);
             check(first.subLines === 1, `${label} 부제(반·시각)가 한 줄이 아닙니다: ${JSON.stringify(first)}`);
             if (width === 390) check(first.block <= 110, `${label} 날씨 때문에 날짜 칸이 너무 높아졌습니다: ${Math.round(first.block)}px`);

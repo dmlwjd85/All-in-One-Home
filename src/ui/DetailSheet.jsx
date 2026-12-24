@@ -7,7 +7,7 @@ import { minutesList, minutesTitle } from '../lib/minutes.js';
 import { minutesOf } from '../lib/minutesExtract.js';
 
 /** 길어서 잘린 할 일·일정을 눌렀을 때 전체 내용을 보여 주는 팝업. */
-export function DetailSheet({ kind, row, onClose, onToggle, onEdit, onSave, onDelete }) {
+export function DetailSheet({ kind, row, onClose, onToggle, onEdit, onSave, onDelete, onDeleteRest = null }) {
     const { data, go } = useUi();
     const [editing, setEditing] = useState(false);
     const [title, setTitle] = useState(row?.title || '');
@@ -46,9 +46,10 @@ export function DetailSheet({ kind, row, onClose, onToggle, onEdit, onSave, onDe
                 )}
                 {confirmDrop && (
                     <div className="msg-card low-card" role="alert" style={{ marginBottom: 8 }}>
-                        <p style={{ marginTop: 0, fontWeight: 800 }}>이 일정을 지울까요? 되돌릴 수 없어요.</p>
+                        <p style={{ marginTop: 0, fontWeight: 800 }}>이 일정을 지울까요?</p>
                         <div className="detail-actions">
-                            <Btn className="choice-tile" onClick={async () => { if (await onDelete()) onClose(); }}>네, 지우기</Btn>
+                            <Btn className="choice-tile" onClick={async () => { if (await onDelete()) onClose(); }}>{onDeleteRest ? '이 날만 지우기' : '네, 지우기'}</Btn>
+                            {onDeleteRest ? <Btn className="choice-tile" data-role="series-delete" onClick={async () => { if (await onDeleteRest()) onClose(); }}>이 날부터 뒤로 모두</Btn> : null}
                             <Btn className="choice-tile" onClick={() => setConfirmDrop(false)}>그대로 두기</Btn>
                         </div>
                     </div>

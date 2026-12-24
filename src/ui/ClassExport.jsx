@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { joined, joinedRecords } from '../lib/db.js';
 import { seoulYmd } from '../lib/date.js';
 import { schoolDays, termRange } from '../lib/semester.js';
+import { schoolYearOf } from '../lib/studentLog.js';
 import { isSensitiveText } from '../lib/sensitive.js';
 import { Btn } from './bits.jsx';
 import { deliverFile } from './fileSave.js';
@@ -114,13 +115,6 @@ function lastDayOf(ym) {
     return `${ym}-${String(d).padStart(2, '0')}`;
 }
 
-/** 학년도: 설정 값이 먼저, 없으면 3월 전(1·2월)은 지난해입니다. */
-function schoolYearOf(data, ymd) {
-    const set = Number(data.profile?.schoolYear);
-    if (set) return set;
-    const y = Number(ymd.slice(0, 4));
-    return Number(ymd.slice(5, 7)) <= 2 ? y - 1 : y;
-}
 
 /** 출결 엑셀: 이 달(보고 있는 날의 달) 또는 학기. */
 export function AttendExport({ data, date, showToast }) {
@@ -129,7 +123,8 @@ export function AttendExport({ data, date, showToast }) {
     /* 기록 엑셀과 같게: 이 기기에만 두는 민감한 출결 메모는 기본으로 빼고, 넣을 때만 고릅니다. */
     const [withLocal, setWithLocal] = useState(false);
     const events = joined(data, 'events');
-    const year = schoolYearOf(data, date);
+    /* 보고 있는 날의 학년도입니다(1·2월은 앞 해). 지난 학년도 날짜를 보면 그 학년도 학기로 받습니다. */
+    const year = schoolYearOf(date);
     const ym = date.slice(0, 7);
     const range = span === 'month' ? { from: `${ym}-01`, to: lastDayOf(ym) } : termRange(span, year, events);
     const marks = (data.attendance || []).filter((row) => row.date >= range.from && row.date <= range.to);

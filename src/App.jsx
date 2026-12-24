@@ -40,6 +40,7 @@ import { TodoAlarm } from './ui/TodoAlarm.jsx';
 import { MorningBrief, openBrief } from './ui/MorningBrief.jsx';
 import { TopWeather } from './ui/TopWeather.jsx';
 import { LightSwitch } from './ui/LightSwitch.jsx';
+import { HelpTips } from './ui/HelpTips.jsx';
 import { FlowSheet } from './ui/FlowSheet.jsx';
 import { MsgSheet } from './ui/MsgSheet.jsx';
 import { Attend } from './ui/Attend.jsx';
@@ -57,6 +58,8 @@ import { syncAuthKnown } from './lib/syncStatus.js';
 
 /* 수업 도구는 처음 열 때만 받습니다(첫 화면을 가볍게). */
 const ClassTools = lazy(() => import('./ui/ClassTools.jsx'));
+const Work = lazy(() => import('./ui/Work.jsx').then((mod) => ({ default: mod.Work })));
+const Evals = lazy(() => import('./ui/Evals.jsx').then((mod) => ({ default: mod.Evals })));
 
 export default function App() {
     const [data, setData] = useState(null);
@@ -224,7 +227,7 @@ export default function App() {
 
     const route = useMemo(() => resolveHash(hash, clock.ymd), [hash, clock.ymd]);
     const place = data
-        ? `${data.profile.started ? '1' : '0'}|${route.name}|${route.params.date || ''}|${route.params.no || ''}|${route.params.page || ''}|${route.params.week || ''}|${route.params.view || ''}|${route.params.sec || ''}`
+        ? `${data.profile.started ? '1' : '0'}|${route.name}|${route.params.date || ''}|${route.params.no || ''}|${route.params.page || ''}|${route.params.week || ''}|${route.params.view || ''}|${route.params.sec || ''}|${route.params.id || ''}|${route.params.sid || ''}`
         : '';
     useLayoutEffect(() => {
         if (!place) return;
@@ -364,6 +367,10 @@ export default function App() {
                     ? '#/students'
                     : route.name === 'homework' && route.params.id
                         ? '#/homework'
+                    : route.name === 'work'
+                        ? '#/work'
+                    : route.name === 'evals'
+                        ? (route.params.id ? '#/students/eval' : '#/students')
                     : route.name === 'minutes' && route.params.mode !== 'list'
                         ? (route.params.mode === 'edit' && route.params.id ? `#/minutes/${route.params.id}` : '#/minutes')
                     : route.name === 'legacy'
@@ -691,6 +698,8 @@ export default function App() {
     let screen = showBoard ? <WidgetBoard onLeave={() => setBoardOn(writeWidgetMode(false))} /> : <Home />;
     if (route.name === 'attend') screen = <Attend />;
     if (route.name === 'homework') screen = <Homework />;
+    if (route.name === 'work') screen = <Suspense fallback={<p className="muted">업무·예산을 여는 중이에요…</p>}><Work /></Suspense>;
+    if (route.name === 'evals') screen = <Suspense fallback={<p className="muted">평가 기록을 여는 중이에요…</p>}><Evals /></Suspense>;
     if (route.name === 'students') screen = <Students />;
     if (route.name === 'student') screen = <Student />;
     if (route.name === 'neis') screen = <Neis />;
@@ -707,6 +716,8 @@ export default function App() {
     const titles = {
         today: [clock.label, `${data.profile.className || '학급을 아직 안 적었어요'} · ${clock.clock}`],
         attend: ['출결', `${data.profile.className || '우리 반'} · ${data.students.length || data.profile.classSize || 0}명`],
+        work: ['업무·예산', '남은 돈과 할 일을 한눈에'],
+        evals: ['평가 기록', '점수·단계는 이 기기에만 둬요'],
         homework: ['과제 체크', '제출한 친구를 눌러 표시해요'],
         students: ['학생 기록', data.profile.className || '번호순으로 볼 수 있어요'],
         student: ['학생', data.profile.className || ''],
@@ -722,10 +733,14 @@ export default function App() {
         legacy: ['예전 수첩', '쪽은 읽기만 됩니다'],
         start: ['시작', ''],
     };
-    const studentRow = route.name === 'student' ? data.students.find((row) => row.no === route.params.no) : null;
+    const studentRow = route.name === 'student' ? (route.params.sid ? (data.allStudents || data.students).find((row) => row.id === route.params.sid) : data.students.find((row) => row.no === route.params.no)) : null;
     const [title, sub] = titles[route.name] || titles.today;
-    const heading = studentRow ? studentRow.name : title;
-    const headingSub = studentRow ? `${studentRow.no}번 · ${data.profile.className || '우리 반'}` : sub;
+    /* 업무·평가 하나를 연 화면은 그 이름을 제목으로 보입니다. */
+    const boxRow = route.params.id && (route.name === 'work' || route.name === 'evals') ? joined(data, 'notes').find((row) => row.id === route.params.id) : null;
+    const boxName = boxRow ? String(boxRow.title || '').replace(/^(업무|평가)\s/, '') : '';
+    const hasBack = ['student', 'legacy', 'day', 'roster', 'evals'].includes(route.name) || (['homework', 'work'].includes(route.name) && Boolean(route.params.id)) || (route.name === 'settings' && Boolean(route.params.sec));
+    const heading = studentRow ? studentRow.name : (boxName || title);
+    const headingSub = studentRow ? `${studentRow.no}번 · ${studentRow.active === false ? '지난 명단' : data.profile.className || '우리 반'}` : (boxName && route.name === 'work' ? '장부와 1년 흐름' : sub);
 
     return (
         <Ui.Provider value={ui}>
@@ -768,8 +783,8 @@ export default function App() {
                     {!cloudReady() && <p className="muted cloud-note">아직 클라우드 연결 전이에요. 이 기기에는 저장돼요.</p>}
                     {!online && cloudReady() && <p className="solid-card" style={{ padding: 12 }} role="status">인터넷이 끊겼어요. 적은 건 이 기기에 저장해 두고, 연결되면 선생님 자리에 올릴게요.</p>}
                     {data.profile.sharedPc && <p className="muted" style={{ marginTop: 0 }}>공용 컴퓨터 모드예요. 30분 동안 가만히 있으면 화면을 잠급니다.</p>}
-                    <header className={`topbar${cloudReady() ? ' has-sync' : ''}${(['student', 'legacy', 'day', 'roster'].includes(route.name) || (route.name === 'homework' && route.params.id) || (route.name === 'settings' && route.params.sec)) ? ' has-back' : ''}`}>
-                        {(route.name === 'student' || route.name === 'legacy' || route.name === 'day' || route.name === 'roster' || (route.name === 'homework' && route.params.id) || (route.name === 'settings' && route.params.sec)) && (
+                    <header className={`topbar${cloudReady() ? ' has-sync' : ''}${hasBack ? ' has-back' : ''}`}>
+                        {hasBack && (
                             <Btn className="icon-btn" aria-label="뒤로" onClick={goBack}>‹</Btn>
                         )}
                         {route.name === 'today' ? (
@@ -831,6 +846,7 @@ export default function App() {
                 <Btn className="desk-fab foil-fab" aria-label="쨈 빠른 입력 열기" onPointerDown={(event) => pressDown(event.currentTarget)} onPointerUp={(event) => pressUp(event.currentTarget)} onPointerCancel={(event) => pressUp(event.currentTarget)} onKeyDown={(event) => { if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) pressDown(event.currentTarget); }} onKeyUp={(event) => { if (event.key === 'Enter' || event.key === ' ') pressUp(event.currentTarget); }} onClick={(event) => openQuickBar(event)}><JjaemJar /><span className="fab-txt" aria-hidden="true">쨈</span></Btn>
                 <QuickBar open={quickOpen} invite={quickInvite} inputRef={quickInput} dateYmd={quickDate(route.name, route.params?.date)} onClose={closeQuickBar} />
                 <TodoAlarm />
+                <HelpTips />
                 <MorningBrief busy={locked || route.name === 'start'} />
                 {plus && (
                     <PlusSheet

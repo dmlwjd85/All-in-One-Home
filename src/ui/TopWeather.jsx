@@ -45,7 +45,7 @@ export function TopWeather() {
                     {place && now ? (
                         <span className="tw-text"><b className="tw-temp num">{state.data.temp}°</b><span className="tw-place">{place.name}<span className="tw-label"> · {now.label}</span></span></span>
                     ) : (
-                        <span className="tw-text"><b className="tw-temp">날씨</b><span className="tw-place">{place ? (state.busy ? `${place.name} 받는 중` : place.name) : '지역 고르기'}</span></span>
+                        <span className="tw-text"><b className="tw-temp">날씨</b><span className={place ? 'tw-place' : 'tw-place tw-ask-place'}>{place ? (state.busy ? `${place.name} 받는 중` : place.name) : '지역 고르기'}</span></span>
                     )}
                 </span>
             </Btn>

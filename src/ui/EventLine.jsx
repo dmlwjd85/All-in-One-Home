@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { eventClock } from '../lib/date.js';
-import { removeItem, saveTextItem } from '../lib/db.js';
+import { removeItem, removeSeriesFrom, saveTextItem } from '../lib/db.js';
+import { seriesOf } from '../lib/repeat.js';
 import { Btn, TodoTitle } from './bits.jsx';
 import { OriginMark } from './OriginMark.jsx';
 import { plainMemo } from '../lib/origin.js';
@@ -22,6 +23,12 @@ function eventEditor(row, showToast) {
             showToast('일정을 고쳤어요.', true);
             return true;
         },
+        onDeleteRest: seriesOf(row.id) ? async () => {
+            const result = await removeSeriesFrom(row);
+            if (result?.storageFailed) return false;
+            showToast(`이 날부터 반복 일정 ${result.count}개를 지웠어요.`, true);
+            return true;
+        } : null,
         onDelete: async () => {
             const failed = await removeItem('events', row.id);
             if (failed?.storageFailed) return false;

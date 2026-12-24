@@ -37,7 +37,9 @@ try {
     check(rows.some((r) => r.label === '오늘, 단축키 T'), '기존 메뉴 단축키 누락');
     check(rows.some((r) => r.label === '상담 적기, 단축키 A'), '입력창 단축키 누락');
     check(rows.every((r) => r.align === 'center'), '메뉴 세로 가운데 정렬 누락');
-    check(rows.slice(1).every((r, i) => Math.abs(r.rect.top - rows[i].rect.bottom - 8) < 1), '메뉴 사이 간격 불일치');
+    /* 낮은 화면(900px 이하)에서는 설정까지 보이게 4px, 넉넉하면 8px. 어느 쪽이든 모두 같아야 합니다. */
+    const gap = await page.evaluate(() => (innerHeight <= 900 ? 4 : 8));
+    check(rows.slice(1).every((r, i) => Math.abs(r.rect.top - rows[i].rect.bottom - gap) < 1), '메뉴 사이 간격 불일치');
     check(await page.$eval('.side-hotkey', (el) => el.classList.contains('muted') && parseFloat(getComputedStyle(el).fontSize) <= 12), '단축키 연한 작은 표시 누락');
     if (shots) await page.screenshot({ path: `${shots}/왼쪽메뉴-1280.png` });
     await page.click('[aria-label="상담 적기, 단축키 A"]');

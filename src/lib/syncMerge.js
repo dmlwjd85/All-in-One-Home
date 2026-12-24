@@ -10,6 +10,7 @@ import { toCloudRow } from './cloudShape.js';
 import { noteMinutesGone } from './minutesExtract.js';
 import { isSensitiveText } from './sensitive.js';
 import { isHomework, mergeHomeworkRows } from './homework.js';
+import { isWorkNote, mergeWorkNotes } from './work.js';
 
 /* 되돌리기·다른 기기 삭제를 견줄 묶음 */
 export const CLOUD_BUCKETS = ['records', 'events', 'todos', 'notes', 'notices', 'attendance'];
@@ -138,6 +139,15 @@ export function refreshShared(local = [], remote = [], cloudName, hashes, ats = 
             const remoteAt = Number(ats?.[String(row.id)]) || 0;
             const at = Math.max(Number(row.editAt) || 0, remoteAt);
             return at > 0 ? { ...merged, editAt: at } : merged;
+        }
+        /* 업무·예산(메모 한 장 = 업무 하나)도 줄마다 합칩니다. 휴대폰과 컴퓨터에서 따로 적은 지출이 서로를 지우지 않게 합니다. */
+        if (cloudName === 'notes' && isWorkNote(row) && isWorkNote(other)) {
+            const merged = mergeWorkNotes(row, other);
+            const theirAt = Number(ats?.[String(row.id)]) || 0;
+            if (merged.text === other.text && merged.title === other.title) return theirAt > 0 ? { ...takeRemote(cloudName, row, other), editAt: theirAt } : takeRemote(cloudName, row, other);
+            if (merged.text === row.text && merged.title === row.title && Number(row.editAt) > theirAt) return row;
+            const { editD, ...rest } = merged;
+            return { ...rest, editAt: Math.max(Number(row.editAt) || 0, theirAt) + 1 };
         }
         const remoteAt = LWW_NAMES.includes(cloudName) ? ats?.[String(row.id)] : undefined;
         if (!unchangedSincePush(hashes, cloudName, row)) {

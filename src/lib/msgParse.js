@@ -9,7 +9,7 @@ import { looksLikeScheduleList, readPasteSchedule, stripTeamsNoise } from './tea
 export const EVENT_KINDS = ['학급', '학교', '휴일', '내 일정'];
 export const MEET_KINDS = ['학년회의', '교직원회의', '교과협의회', '학부모회의', '연수'];
 
-const TODO_RE = /제출|회신|작성|입력|업로드|탑재|확인\s*바랍니다|기한|마감/;
+const TODO_RE = /제출|회신|수합|취합|작성|입력|업로드|탑재|확인\s*바랍니다|기한|마감/;
 const EVENT_WORD = /회의(?!록)|연수|공개수업|협의회|(?<![가-힣])협의(?!서)|행사|출장/;
 const EVENT_NOUN = '(?:복명\\s*회의|보고회|발표회|리허설|설명회|학예회|협의회|공개수업|체육대회|운동회|현장학습|체험학습|전시회|박람회|수련회|축제|대회|연수|행사|상담|강연|회의(?!록))';
 const MAGAM_EVENT_TAIL = `(?:(?:시간|안내|[가-힣]{1,8})\\s+){0,3}${EVENT_NOUN}`;
@@ -1331,6 +1331,8 @@ function applicationDeadlineChunks(text, now) {
     return parts.map((part) => {
         if (part === due) {
         const own = tidyTitle(due);
+        /* 신청할 것이 따로 적혀 있으면(학예회 종목 신청) 뒤에 나온 행사 이름(리허설)으로 바꾸지 않습니다. */
+        if (/[가-힣]{3,}.*\s(?:신청|접수)$/.test(own) && !/^(?:참가|참여|사전|추가|희망)/.test(own)) return `${own} ${token}까지`;
         if (/참가\s*신청|참여\s*신청/.test(own)) return `${own} ${token}까지`;
         return `${name} 신청 ${token}까지`;
     }
@@ -1362,6 +1364,8 @@ function listChunks(text, now) {
     const token = hostSpan ? host.slice(hostSpan.index, hostSpan.index + hostSpan.length) : '';
     return parts.map((part) => {
         const body = findDates(part, now).length || !token ? part : `${token} ${part}`;
+        /* 걷는 일은 그날 있는 일정이 아니라 선생님이 할 일입니다. */
+        if (/수합|취합/.test(part) && !hasEvent(part)) return body;
         return `\u0007${body}`;
     });
 }
@@ -2996,10 +3000,27 @@ function classifySegment(segment, now, periods, notes = [], fullText = '') {
 }
 
 /** 출장 연수의 괄호·내용·주제가 있으면 그 이름이 제목입니다. */
+/** 괄호 안이 장소나 준비 안내(강당, 편한 복장)면 연수 이름이 아닙니다. */
+function isPlaceNote(text) {
+    return String(text || '').split(/[,，·/]/).some((part) => /(?:강당|체육관|운동장|도서관|교실|[가-힣]{1,6}실)$|복장|준비물|지참|필참|온라인|비대면/.test(part.trim()));
+}
+
+/** 연수 제목 뒤에 붙은 괄호 안내는 제목에서 빼고 메모로 옮깁니다. */
+function dropPlaceNote(item, text) {
+    const paren = String(text || '').match(/연수\s*[（(]\s*([^)）]{2,30})\s*[)）]/);
+    if (!paren || !isPlaceNote(paren[1])) return item;
+    const tail = paren[1].match(/[가-힣A-Za-z0-9]+/g) || [];
+    const words = String(item.title || '').split(/\s+/);
+    const at = words.length - tail.length;
+    if (at < 1 || words.slice(at).join(' ') !== tail.join(' ')) return item;
+    const memo = String(item.memo || '');
+    return { ...item, title: words.slice(0, at).join(' '), memo: memo.includes(paren[1].trim()) ? memo : [paren[1].trim(), memo].filter(Boolean).join('\n') };
+}
+
 function trainingContent(text) {
     const src = String(text || '');
     const paren = src.match(/연수\s*[（(]\s*([^)）]{2,30})\s*[)）]/);
-    if (paren) {
+    if (paren && !isPlaceNote(paren[1])) {
         const name = tidyTitle(paren[1]).replace(/(?:입니다|해요|합니다)$/g, '').trim();
         if (name && !/^(?:출장\s*연수|연수|출장)$/.test(name)) return name;
     }
@@ -3439,8 +3460,29 @@ function pasteItem(row, seq) {
     };
 }
 
+/** 「생기부 마감 일정: 창체 12/11(금), 교과 12/16(수)」처럼 머리말의 마감이 뒤 항목 모두에 걸리면 줄마다 마감으로 풉니다. */
+function spreadDeadlineList(text, now) {
+    return text.split('\n').map((line) => {
+        const found = line.match(/^\s*([가-힣A-Za-z0-9][^:：]{1,20}?)\s*(마감|제출)\s*(?:일정|기한|날짜|일)?\s*[:：]\s*(.+)$/);
+        if (!found) return line;
+        const parts = found[3].split(/\s*[,，]\s*/).filter(Boolean);
+        if (parts.length < 2) return line;
+        const rows = parts.map((part) => {
+            const spans = findDates(part, now);
+            const name = spans.length === 1 ? part.slice(0, spans[0].index).trim() : '';
+            return /^[가-힣A-Za-z0-9 ]{2,14}$/.test(name) && !findDates(name, now).length ? `${found[1]} ${name} ${found[2]} ${part.slice(spans[0].index).trim()}` : '';
+        });
+        return rows.every(Boolean) ? rows.join('\n') : line;
+    }).join('\n');
+}
+
+/** 「2/8 월 2교시」처럼 괄호 없이 적은 요일을 괄호 요일로 맞춥니다. */
+function bracketWeekday(text) {
+    return text.replace(/(?<![\d./])(\d{1,2}\s*[/.]\s*\d{1,2})\s+([월화수목금토일])(?=\s+(?:오전|오후|\d{1,2}\s*(?:교시|시|:)))/g, '$1($2)');
+}
+
 export function parseSchoolMessages(text, { now = new Date(), periods = DEFAULT_PERIODS } = {}) {
-    const raw = stripTeamsNoise(String(text || '')).trim();
+    const raw = spreadDeadlineList(bracketWeekday(stripTeamsNoise(String(text || '')).trim()), now);
     if (!raw) return { items: [] };
     if (looksLikeCalGrid(raw)) {
         const grid = parseCalGrid(raw, { today: seoulYmd(now), periods });
@@ -3469,7 +3511,7 @@ export function parseSchoolMessages(text, { now = new Date(), periods = DEFAULT_
                 const tail = (String(item.title).match(/신청|접수|제출|마감/) || [])[0] || '';
                 next = { ...item, title: tail ? `${content} ${tail}` : content };
             }
-        } else next = approvalTitle(renameTripTraining(item));
+        } else next = approvalTitle(renameTripTraining(dropPlaceNote(item, raw)));
         return { ...next, title: shapeTitle(next.title, next.raw, raw, next.kind) };
     });
     const visible = confirmUncertain(raw, dedupeTargets(titled.map(scrubTimeTitle)), now).filter((item) => !(item.include === false && PERSON_ONLY_TITLE.test(String(item.title || '').trim())));

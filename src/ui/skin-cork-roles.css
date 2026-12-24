@@ -181,3 +181,28 @@ html[data-skin="cork"] body [data-screen] .icon-btn:not([aria-label$="고치기"
     color: var(--rc-sky-ink);
     --text-halo: var(--rc-sky);
 }
+
+/* 밝은 교실에서 안 보이던 글자 둘(1년 모의 사용, 2026-12): 나이스 건수 1.12:1, 출결 휴일 날짜 1.66:1 */
+html[data-skin="cork"] body .main .neis-list-item .neis-count { color: inherit; }
+html[data-skin="cork"] body .main strong.title-font.day-rest-mark { color: #FFC2B4; }
+
+/* 업무·예산: 카드 위 색 띠와 막대는 업무 색, 글자는 카드 글자색 */
+html[data-skin="cork"] body .main .wk-card,
+html[data-skin="cork"] body .main .wk-ledger { border-top: 6px solid var(--wk); }
+html[data-skin="cork"] body .main .wk-state { background-image: none; border-radius: 14px; border: 0; }
+html[data-skin="cork"] body .main .wk-state[data-state="plan"] { background-color: var(--rc-sky); color: var(--rc-sky-ink); --text-halo: var(--rc-sky); }
+html[data-skin="cork"] body .main .wk-state[data-state="ask"] { background-color: var(--rc-yellow); color: var(--rc-yellow-ink); --text-halo: var(--rc-yellow); }
+html[data-skin="cork"] body .main .wk-state[data-state="done"] { background-color: var(--rc-green-on); color: var(--rc-green-on-ink); --text-halo: var(--rc-green-on); }
+
+/* 휴대폰의 할 일 마감 글자는 제목 카드 안의 작은 줄이라 칩 바탕을 두지 않고 글자색으로만 가릅니다. */
+@media (max-width: 719px) {
+    html[data-skin="cork"] body .main .todo-block .todo-due,
+    html[data-skin="cork"] body .main .todo-block .todo-due[data-tone] { background-color: transparent; background-image: none; color: var(--cork-paper-ink, #26332C); padding-top: 0; padding-bottom: 0; }
+    html[data-skin="cork"] body .main .todo-block .todo-due[data-tone="late"] { color: #A6342B; }
+    html.dark[data-skin="cork"] body .main .todo-block .todo-due,
+    html.dark[data-skin="cork"] body .main .todo-block .todo-due[data-tone] { color: inherit; }
+    html.dark[data-skin="cork"] body .main .todo-block .todo-due[data-tone="late"] { color: #FFB4A6; }
+}
+
+/* 접어 둔 목록의 줄은 종이 바탕이라 칠판 글자색(종이색)을 물려받지 않게 합니다. */
+html[data-skin="cork"] body .main .past-todo-main.tap { background-color: var(--cork-paper); color: var(--cork-paper-ink); --text-halo: var(--cork-paper); text-shadow: none; }

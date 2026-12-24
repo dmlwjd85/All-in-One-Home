@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { saveTextItem } from '../lib/db.js';
+import { removeItem, saveTextItem } from '../lib/db.js';
 import { formatKoDate, addDaysYmd, isValidYmd } from '../lib/date.js';
 import { TIME_CHOICES, dueChoices, isTodoTime, shiftTime } from '../lib/todoAlarm.js';
 import { useUi } from './context.jsx';
@@ -87,6 +87,12 @@ export function TodoEditSheet({ row, onClose }) {
 
                 <div className="detail-actions" style={{ marginTop: 14 }}>
                     <Btn className="choice-tile on" data-role="todo-edit-save" disabled={busy} onClick={save}>저장</Btn>
+                    <Btn className="choice-tile" data-role="todo-edit-delete" onClick={async () => {
+                        const failed = await removeItem('todos', row.id);
+                        if (failed?.storageFailed) return;
+                        showToast('할 일을 지웠어요.', true);
+                        onClose();
+                    }}>지우기</Btn>
                     <Btn className="choice-tile" onClick={onClose}>닫기</Btn>
                 </div>
             </div>

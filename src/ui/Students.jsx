@@ -15,6 +15,8 @@ import { LOG_KINDS, LOG_PERIODS, filterLog, schoolYearOf, sortLog, studentLogTex
 import { termRange } from '../lib/semester.js';
 import { RecordExport } from './ClassExport.jsx';
 import { RosterPaste } from './RosterPaste.jsx';
+import { FoldList, PagedList } from './PagedList.jsx';
+import { evalStats, evalsFromNotes, markText, studentEvals } from '../lib/evals.js';
 
 /** 오늘 기록 칩 옆 시각. 남긴 때(at)가 있으면 그 시각, 없으면 지금 시각입니다. */
 function recordHm(row, fallback) {
@@ -25,14 +27,33 @@ function recordHm(row, fallback) {
 export function Students() {
     const { data, clock, go, openQuick, showToast } = useUi();
     const [q, setQ] = useState('');
-    const records = joinedRecords(data);
     const month = clock.ymd.slice(0, 7);
     const rows = data.students.filter((row) => !q.trim() || `${row.no} ${row.name}`.includes(q.trim()));
+    /* 학년도(3월~다음 해 2월) 안의 기록 수. 이번 달 것만 세면 1년 치 기록이 있어도 '기록 없음'으로 보였습니다. */
+    const yearFrom = `${schoolYearOf(clock.ymd)}-03-01`;
+    const counts = useMemo(() => {
+        const map = new Map();
+        for (const row of joinedRecords(data)) {
+            if (!row.sid) continue;
+            const one = map.get(row.sid) || { month: 0, year: 0, all: 0, follow: '' };
+            one.all += 1;
+            if (row.date >= yearFrom) one.year += 1;
+            if (row.date.startsWith(month)) one.month += 1;
+            if (row.follow && row.follow >= clock.ymd && (!one.follow || row.follow < one.follow)) one.follow = row.follow;
+            map.set(row.sid, one);
+        }
+        return map;
+    }, [data.records, data.local, month, yearFrom, clock.ymd]);
+    /* 지난 학년·전출 학생: 기록이 있는 학생만 한 줄로 접어 둡니다. */
+    const past = (data.allStudents || []).filter((row) => row.active === false && counts.get(row.id)?.all);
     return (
         <div>
             <input className="field" placeholder="이름이나 번호" aria-label="학생 찾기" value={q} onChange={(event) => setQ(event.target.value)} />
-            <div style={{ display: 'flex', justifyContent: 'space-between', margin: '12px 0' }}>
-                <Btn className="chip" onClick={() => go('#/students/neis')}>나이스 모아 보기</Btn>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', margin: '12px 0' }}>
+                <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <Btn className="chip" onClick={() => go('#/students/neis')}>나이스 모아 보기</Btn>
+                    <Btn className="chip" data-role="eval-open" onClick={() => go('#/students/eval', { state: { appFrom: 'students' } })}>평가 기록</Btn>
+                </span>
                 <Btn className="chip on" onClick={() => openQuick('관찰')}>기록 남기기</Btn>
             </div>
             {!data.students.length && (
@@ -49,24 +70,34 @@ export function Students() {
             )}
             <div className="student-roster-grid">
                 {rows.map((student) => {
-                    const mine = records.filter((row) => row.sid === student.id && row.date.startsWith(month));
-                    const follow = records.find((row) => row.sid === student.id && row.follow && row.follow >= clock.ymd);
+                    const one = counts.get(student.id) || { month: 0, year: 0, follow: '' };
                     return (
-                        <Btn key={student.id} className={mine.length ? 'glass roster-cell has-rec' : 'glass roster-cell'} onClick={() => go(`#/students/${student.no}`, { state: { appFrom: 'students' } })}>
+                        <Btn key={student.id} className={one.month ? 'glass roster-cell has-rec' : 'glass roster-cell'} onClick={() => go(`#/students/${student.no}`, { state: { appFrom: 'students' } })}>
                             <span className="roster-name"><strong className="num">{student.no}</strong> {student.name}</span>
-                            <span className="muted roster-count">{mine.length ? `이번 달 ${mine.length}` : '기록 없음'}{follow ? ` · ${Number(follow.follow.slice(5, 7))}/${Number(follow.follow.slice(8))} 다시` : ''}</span>
+                            <span className="muted roster-count">{one.month ? `이번 달 ${one.month} · 모두 ${one.year}` : one.year ? `모두 ${one.year}` : '기록 없음'}{one.follow ? ` · ${Number(one.follow.slice(5, 7))}/${Number(one.follow.slice(8))} 다시` : ''}</span>
                         </Btn>
                     );
                 })}
                 {!rows.length && data.students.length > 0 && <p className="muted">명단에 없는 이름이에요. 설정에서 명단을 붙여 넣을 수 있어요.</p>}
             </div>
+            <FoldList id="past-students" title="지난 명단" unit="명" rows={past} size={12} note="지난 학년·전출 학생 기록" render={(student) => (
+                <Btn key={student.id} className="past-todo-main follow-row" onClick={() => go(`#/students/past/${student.id}`, { state: { appFrom: 'students' } })}>
+                    <span className="num">{student.no}</span><strong>{student.name}</strong><span className="muted">기록 {counts.get(student.id)?.all || 0}</span>
+                </Btn>
+            )} />
         </div>
     );
 }
 
 export function Student() {
     const { data, clock, route, openQuick, showToast } = useUi();
-    const student = data.students.find((row) => row.no === route.params.no);
+    /* 지난 명단 학생은 번호가 새 학생과 겹치므로 아이디로 엽니다(#/students/past/아이디). */
+    const student = route.params.sid
+        ? (data.allStudents || data.students).find((row) => row.id === route.params.sid)
+        : data.students.find((row) => row.no === route.params.no);
+    const [periodOpen, setPeriodOpen] = useState(false);
+    const [actionsFor, setActionsFor] = useState('');
+    const evals = useMemo(() => evalsFromNotes(data.local?.notes), [data.local]);
     const [tab, setTab] = useState('전체');
     /* 모아 보기: 기간, 날짜 차례(new 최근부터 · old 오래된 것부터), 복사할 기록 고르기. */
     const [period, setPeriod] = useState('all');
@@ -105,12 +136,8 @@ export function Student() {
         return mate.active === false ? `${mate.name}(지난 명단)` : mate.name;
     }).filter(Boolean);
     if (!student) return <p>이 번호는 명단에 없어요. 설정에서 넣어 주세요.</p>;
-    const stats = [
-        ['기록', records.length],
-        ['상담', records.filter((row) => row.kind === '상담').length],
-        ['칭찬', records.filter((row) => row.kind === '칭찬').length],
-        ['나이스 옮김', records.filter((row) => row.neis && !row.neisMoved).length],
-    ];
+    const kindCount = (kind) => (kind === '전체' ? records.length : records.filter((row) => row.kind === kind).length);
+    const toNeis = records.filter((row) => row.neis && !row.neisMoved).length;
 
     async function saveLine() {
         if (lineBusy.current) return;
@@ -209,57 +236,49 @@ export function Student() {
 
     return (
         <div>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                <div className="symbol" style={{ width: 64, height: 64, borderRadius: 20, fontSize: 20 }}>{givenName(student.name)}</div>
-                <div>
-                    <h2 className="title-font font-display" style={{ margin: 0, fontSize: 26 }}>{student.name}</h2>
-                    <p className="muted" style={{ margin: 0 }}>{student.no}번 · {data.profile.className}</p>
-                </div>
-            </div>
             {student.memo && isSensitiveText(student.memo) ? <p className="muted" style={{ margin: '8px 0 0' }}>{MEMO_LOCAL_HINT}</p> : null}
             <StudentCard student={student} recordSummary={`기록 ${records.length} · 상담 ${records.filter((row) => row.kind === '상담').length} · 칭찬 ${records.filter((row) => row.kind === '칭찬').length}`}>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {stats.map(([label, value]) => <span key={label} className="chip">{label} {value}</span>)}
-            </div>
-            <div style={{ marginTop: 8 }}>
-                <RecordExport data={data} sid={student.id} showToast={showToast} />
-            </div>
-            <div role="group" aria-label="기록 종류" style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-                {LOG_KINDS.map((item) => (
-                    <Btn key={item} className={tab === item ? 'chip on' : 'chip'} aria-pressed={tab === item ? 'true' : 'false'} onClick={() => setTab(item)}>{item}</Btn>
-                ))}
-            </div>
-            <div className="solid-card" style={{ padding: 12, marginTop: 12 }}>
-                <input className="field" placeholder={`${givenName(student.name)} 이야기 발라 두기`} aria-label="이 학생 기록" aria-busy={lineSaving} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => {
-                    if (event.key !== 'Enter') return;
-                    /* 한글 조합 중 Enter(마지막 글자 확정)는 저장하지 않습니다. 빠른 입력·할 일 고치기와 같은 방식이에요. */
-                    if (event.nativeEvent?.isComposing || event.keyCode === 229) return;
-                    event.preventDefault();
-                    saveLine();
-                }} />
-                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                    {['관찰', '상담', '칭찬', '보호자'].map((kind) => (
-                        <Btn key={kind} className="chip" onClick={() => openQuick(kind, { no: student.no })}>{kind}</Btn>
-                    ))}
+            {student.active === false ? null : (
+                <div className="log-write">
+                    <input className="field" placeholder={`${givenName(student.name)} 이야기 발라 두기`} aria-label="이 학생 기록" aria-busy={lineSaving} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => {
+                        if (event.key !== 'Enter') return;
+                        /* 한글 조합 중 Enter(마지막 글자 확정)는 저장하지 않습니다. 빠른 입력·할 일 고치기와 같은 방식이에요. */
+                        if (event.nativeEvent?.isComposing || event.keyCode === 229) return;
+                        event.preventDefault();
+                        saveLine();
+                    }} />
+                    <div className="log-write-kinds" role="group" aria-label="종류를 골라 적기">
+                        {['상담', '칭찬', '보호자'].map((kind) => (
+                            <Btn key={kind} className="chip" onClick={() => openQuick(kind, { no: student.no })}>＋{kind}</Btn>
+                        ))}
+                    </div>
                 </div>
-            </div>
-            <div role="group" aria-label="기록 기간" data-log-period="1" style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-                {LOG_PERIODS.map((item) => (
-                    <Btn key={item.id} className={period === item.id ? 'chip on' : 'chip'} aria-pressed={period === item.id ? 'true' : 'false'} onClick={() => setPeriod(item.id)}>{item.label}</Btn>
+            )}
+            <div role="group" aria-label="기록 종류" className="log-kinds">
+                {LOG_KINDS.map((item) => (
+                    <Btn key={item} className={tab === item ? 'chip on' : 'chip'} aria-pressed={tab === item ? 'true' : 'false'} onClick={() => setTab(item)}>{item} <span className="num">{kindCount(item)}</span></Btn>
                 ))}
             </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <Btn className="chip" data-log-order={order} onClick={() => setOrder((value) => (value === 'new' ? 'old' : 'new'))}>{order === 'new' ? '최근 것부터' : '오래된 것부터'}</Btn>
-                <Btn className="primary-btn fit-btn" data-log-copy="1" onClick={copyLog}>{pickedRows.length ? `고른 ${pickedRows.length}개 복사` : '이 학생 기록 복사'}</Btn>
+            <div className="log-tools">
+                <Btn className={period === 'all' ? 'chip' : 'chip on'} aria-expanded={periodOpen ? 'true' : 'false'} data-role="log-period-open" onClick={() => setPeriodOpen((v) => !v)}>기간: {periodLabel} {periodOpen ? '▴' : '▾'}</Btn>
+                <Btn className="chip" data-log-order={order} onClick={() => setOrder((value) => (value === 'new' ? 'old' : 'new'))}>{order === 'new' ? '최근순' : '오래된순'}</Btn>
+                <Btn className="primary-btn fit-btn" data-log-copy="1" onClick={copyLog}>{pickedRows.length ? `고른 ${pickedRows.length}개 복사` : `${filtered.length}개 복사`}</Btn>
                 {pickedRows.length > 0 && <Btn className="chip" onClick={() => setChosen(new Set())}>고르기 풀기</Btn>}
             </div>
-            <p className="muted" style={{ margin: '6px 0 0', fontSize: 13 }}>보이는 기록 {filtered.length}개. 기록을 고르면 고른 것만, 안 고르면 보이는 기록을 날짜순으로 복사해요. 행발 쓸 때 붙여 넣으세요.</p>
-            <div style={{ display: 'grid', gap: 8, marginTop: 12 }}>
-                {filtered.map((row) => (
+            {periodOpen && (
+                <div role="group" aria-label="기록 기간" data-log-period="1" className="log-kinds">
+                    {LOG_PERIODS.map((item) => (
+                        <Btn key={item.id} className={period === item.id ? 'chip on' : 'chip'} aria-pressed={period === item.id ? 'true' : 'false'} onClick={() => { setPeriod(item.id); setPeriodOpen(false); }}>{item.label}</Btn>
+                    ))}
+                </div>
+            )}
+            <div style={{ marginTop: 12 }}>
+                <PagedList key={`${tab}-${period}-${order}`} rows={filtered} size={5} label="학생 기록" render={(row) => (
                     <article key={row.id} className="solid-card" style={{ padding: 12, background: row.kind === '상담' ? 'var(--k-counsel)' : row.kind === '보호자' ? 'var(--k-parent)' : row.kind === '칭찬' ? 'var(--k-praise)' : 'var(--k-observe)', color: 'var(--ink)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                             <strong>{row.kind} · {(row.tags || []).join(' · ')}</strong>
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                                {row.neis && !row.neisMoved ? <span className="log-neis">나이스</span> : null}
                                 <DateChip ymd={row.date} today={clock.ymd} />
                                 {row.date === clock.ymd ? <span className="num muted" data-role="record-hm">{recordHm(row, clock.hm)}</span> : null}
                             </span>
@@ -292,11 +311,10 @@ export function Student() {
                             </div>
                         ) : (
                             <>
-                                <p style={{ marginBottom: 0 }}>{row.text}</p>
+                                <Btn className="log-text" aria-expanded={actionsFor === row.id ? 'true' : 'false'} aria-label={`${row.text}, 누르면 고치기·지우기·사진·복사 단추가 나와요`} onClick={() => setActionsFor((id) => (id === row.id ? '' : row.id))}><span>{row.text}</span><span className="log-more" aria-hidden="true">⋯</span></Btn>
                                 {matesOf(row).length > 0 && <p className="muted" style={{ marginBottom: 0 }} data-role="record-mates">함께: {matesOf(row).join(', ')}</p>}
                                 {row.localOnly && <p style={{ marginBottom: 0 }}>🔒 이 내용은 이 기기에만 있어요.</p>}
-                                {row.neis && <p style={{ marginBottom: 0 }}>나이스에 옮길 것</p>}
-                                <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                                {actionsFor !== row.id && !chosen.has(row.id) ? null : <div className="log-actions">
                                     <Btn
                                         className="chip"
                                         data-edit-for={row.id}
@@ -312,14 +330,14 @@ export function Student() {
                                         data-pick-for={row.id}
                                         onClick={() => toggleChosen(row.id)}
                                     >{chosen.has(row.id) ? '✓ 복사에 넣음' : '복사에 넣기'}</Btn>
-                                </div>
+                                </div>}
                                 {photoOwner('records', row.id) && (photoCounts[`records-${row.id}`] || photoOpen.has(row.id)) ? (
                                     <PhotoStrip owner={photoOwner('records', row.id)} localOnly={Boolean(row.localOnly)} />
                                 ) : null}
                             </>
                         )}
                     </article>
-                ))}
+                )} />
                 {!filtered.length && (
                     <div>
                         <ClayMark />
@@ -327,7 +345,19 @@ export function Student() {
                     </div>
                 )}
             </div>
-            <p className="muted">건강·민원처럼 민감한 내용은 자물쇠가 붙고, 클라우드로 보내지 않아요.</p>
+            <FoldList id="student-evals" title="평가" rows={studentEvals(evals, student.id)} size={6} render={({ one, value }) => (
+                <div key={one.id} className="paper-row">
+                    <span className="num">{one.date ? `${Number(one.date.slice(5, 7))}/${Number(one.date.slice(8))}` : ''}</span>
+                    <span className="clip-two">{one.subject ? `${one.subject} · ` : ''}{one.title}</span>
+                    <strong className="num">{markText(one, value)}{one.kind === 'score' && evalStats(one).avg != null ? <span className="muted"> (반 {evalStats(one).avg})</span> : null}</strong>
+                </div>
+            )} />
+            {(records.length > 0 || toNeis > 0) && (
+                <div className="log-foot">
+                    <RecordExport data={data} sid={student.id} showToast={showToast} />
+                    {toNeis > 0 && <span className="muted">나이스에 옮길 것 {toNeis}개</span>}
+                </div>
+            )}
             </StudentCard>
         </div>
     );
@@ -345,7 +375,9 @@ export function Neis() {
             if (!map.has(key)) map.set(key, []);
             map.get(key).push(row);
         });
-        return [...map.entries()].map(([sid, rows]) => [
+        /* 번호순. 지난 명단·학생 미정은 뒤에 둡니다. */
+        const rank = (sid) => { const one = everyone.find((item) => item.id === sid); return one ? Number(one.no) + (one.active === false ? 1000 : 0) : 9999; };
+        return [...map.entries()].sort((a, b) => rank(a[0]) - rank(b[0])).map(([sid, rows]) => [
             sid,
             [...rows].sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.at || '').localeCompare(String(b.at || ''))),
         ]);
@@ -454,7 +486,7 @@ export function Neis() {
 
     return (
         <div>
-            <p>나이스에 옮기려고 표시해 둔 기록만 모았어요. 복사한 뒤, 옮겼으면 표시해 주세요. 「내려받기」를 누르면 엑셀 파일(.xlsx)로 이 기기에만 받아요.</p>
+            <p className="muted" style={{ marginTop: 0 }}>복사해서 나이스에 붙인 뒤 「옮겼어요」를 누르세요. 「내려받기」는 엑셀 파일(.xlsx)이에요.</p>
             <div className="neis-tools" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <Btn className="primary-btn fit-btn" onClick={copyAll}>전체 복사</Btn>
                 <Btn className="chip" onClick={downloadXlsx}>내려받기</Btn>
@@ -482,12 +514,12 @@ export function Neis() {
                     </nav>
                     <section className="glass neis-detail" style={{ padding: 12 }}>
                         <h3 style={{ marginTop: 0 }}>{activeStudent ? `${activeStudent.no} ${activeStudent.name}` : '학생을 아직 안 골랐어요'}</h3>
-                        {activeRows.map((row) => (
-                            <div key={row.id} style={{ marginBottom: 8 }}>
-                                <p style={{ margin: '0 0 4px' }}>({row.date.slice(5)}) {row.text}</p>
+                        <PagedList key={activeSid} rows={activeRows} size={5} label="나이스에 옮길 기록" render={(row) => (
+                            <div key={row.id} className="neis-row">
+                                <p style={{ margin: 0 }}><span className="num">({row.date.slice(5)})</span> {row.text}</p>
                                 <Btn className="chip" onClick={() => moved(row)}>옮겼어요</Btn>
                             </div>
-                        ))}
+                        )} />
                         {!activeRows.length && <p className="muted">이 학생 기록이 없어요.</p>}
                     </section>
                 </div>

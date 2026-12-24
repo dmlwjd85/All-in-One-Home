@@ -251,6 +251,9 @@ try {
         await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir, eventsEnabled: true });
         await page.goto(`${origin}?demo=1&mode=light#/students/7`, { waitUntil: 'networkidle0' });
         /* 데모 기록(7번)을 '=' 시작·두 줄로 고칩니다. */
+        /* 고치기·지우기는 기록을 누르면 나옵니다(목록이 길어지지 않게 접어 둠). */
+        await page.waitForSelector('.log-text', { timeout: 15000 });
+        await page.evaluate(async () => { for (const el of document.querySelectorAll('.log-text')) { if (document.querySelector('[data-edit-for="demo-choi"]')) return; if (el.getAttribute('aria-expanded') !== 'true') el.click(); await new Promise((r) => setTimeout(r, 80)); } });
         await page.waitForSelector('[data-edit-for="demo-choi"]', { timeout: 15000 });
         await page.click('[data-edit-for="demo-choi"]');
         await page.waitForSelector('textarea[aria-label="기록 고치기"]', { timeout: 5000 });

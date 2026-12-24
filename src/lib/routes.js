@@ -60,6 +60,9 @@ export function resolveHash(raw, today) {
     if (path === '/home' || path === '/cover' || path === '/') return pack('today', {}, '#/today', incoming);
     if (path === '/start') return pack('start', {}, '#/start', incoming);
     if (path === '/students') return pack('students', {}, '#/students', incoming);
+    if (path === '/students/eval') return pack('evals', { id: '' }, '#/students/eval', incoming);
+    const evalOne = path.match(/^\/students\/eval\/(eval-[A-Za-z0-9_-]{1,40})$/);
+    if (evalOne) return pack('evals', { id: evalOne[1] }, `#/students/eval/${evalOne[1]}`, incoming);
     if (path === '/students/neis') return pack('neis', {}, '#/students/neis', incoming);
     const scheduleWeek = path.match(/^\/schedule\/week\/(\d{4}-\d{2}-\d{2})$/);
     if (scheduleWeek && isValidYmd(scheduleWeek[1])) {
@@ -86,7 +89,11 @@ export function resolveHash(raw, today) {
     if (path === '/schedule' || path === '/timetable' || path === '/class' || path === '/year' || path === '/weeks' || path === '/days') {
         return pack('schedule', {}, '#/schedule', incoming);
     }
-    if (path === '/todo' || path === '/work' || path === '/deadlines' || path === '/budget') {
+    if (path === '/work' || path === '/budget') return pack('work', { id: '' }, '#/work', incoming);
+    const work = path.match(/^\/work\/(work-[A-Za-z0-9_-]{1,40})$/);
+    if (work) return pack('work', { id: work[1] }, `#/work/${work[1]}`, incoming);
+    if (path.startsWith('/work/')) return pack('work', { id: '' }, '#/work', incoming, { notice: '그 업무를 찾지 못했어요.' });
+    if (path === '/todo' || path === '/deadlines') {
         return pack('todo', {}, '#/todo', incoming);
     }
     if (path === '/tools' || path === '/class-tools') return pack('tools', { tool: '' }, '#/tools', incoming);
@@ -129,6 +136,10 @@ export function resolveHash(raw, today) {
     if (path === '/notice') return pack('notice', { date: '' }, '#/notice', incoming);
     const notice = path.match(/^\/notice\/(\d{4}-\d{2}-\d{2})$/);
     if (notice && isValidYmd(notice[1])) return pack('notice', { date: notice[1] }, `#/notice/${notice[1]}`, incoming);
+
+    /* 지난 명단 학생(지난 학년·전출)은 번호가 겹치므로 아이디로 엽니다. */
+    const pastStudent = path.match(/^\/students\/past\/([A-Za-z0-9_-]{1,40})$/);
+    if (pastStudent) return pack('student', { sid: pastStudent[1] }, `#/students/past/${pastStudent[1]}`, incoming);
 
     const student = path.match(/^\/students\/(\d{1,2})$/);
     /* 남학생 1번·여학생 51번처럼 띄운 번호도 받습니다(명단은 99번까지). */

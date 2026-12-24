@@ -67,6 +67,8 @@ for (const file of walk(join(root, 'src'))) {
 for (const hash of hashes) {
     if (hash.includes('${')) continue;
     const route = resolveHash(hash, today);
+    /* 뒤에 아이디가 붙는 주소(#/students/past/${id})는 보기 아이디를 붙여 한 번 더 봅니다. */
+    if (hash.endsWith('/') && resolveHash(`${hash}a1`, today).params?.sid === 'a1') continue;
     if (route.notice && route.name === 'today' && hash !== '#/today') {
         failures.push(`화면 주소 ${hash} 가 라우터에 없습니다.`);
     }

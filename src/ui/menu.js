@@ -5,6 +5,7 @@ export const MENU = [
     ['과제 체크', '#/homework'],
     ['일정', '#/schedule'],
     ['할 일·메모', '#/todo'],
+    ['업무·예산', '#/work'],
     ['회의록', '#/minutes'],
     ['알림장', '#/notice'],
     ['학생 기록', '#/students'],
@@ -26,13 +27,14 @@ export function menuSelected(routeName, href) {
     if (href === '#/today') return routeName === 'today';
     if (href === '#/attend') return routeName === 'attend';
     if (href === '#/homework') return routeName === 'homework';
-    if (href === '#/students') return routeName === 'students' || routeName === 'student';
+    if (href === '#/students') return routeName === 'students' || routeName === 'student' || routeName === 'evals';
     if (href === '#/students/neis') return routeName === 'neis';
     if (href === '#/schedule') return routeName === 'schedule' || routeName === 'day';
     if (href === '#/todo') return routeName === 'todo';
     if (href === '#/notice') return routeName === 'notice';
     if (href === '#/minutes') return routeName === 'minutes';
     if (href === '#/tools') return routeName === 'tools';
+    if (href === '#/work') return routeName === 'work';
     if (href === '#/settings') return routeName === 'settings' || routeName === 'legacy' || routeName === 'roster';
     return false;
 }

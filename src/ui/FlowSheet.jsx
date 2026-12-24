@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { isSensitiveText, SENSITIVE_HINT } from '../lib/sensitive.js';
-import { saveQuick, saveTextItem } from '../lib/db.js';
+import { joined, saveQuick, saveTextItem } from '../lib/db.js';
+import { formatKoDate } from '../lib/date.js';
+import { REPEAT_CHOICES, repeatDates } from '../lib/repeat.js';
 import { MEET_KINDS } from '../lib/msgParse.js';
 import { useUi } from './context.jsx';
 import { Area, Btn, SpreadHint, TAGS } from './bits.jsx';
@@ -36,6 +38,7 @@ export function FlowSheet({ flow, onClose }) {
     const [time, setTime] = useState('');
     const [period, setPeriod] = useState(0);
     const [eventKind, setEventKind] = useState('학급');
+    const [repeat, setRepeat] = useState('');
     const [meetKind, setMeetKind] = useState('');
     const [text, setText] = useState('');
     const [chipOff, setChipOff] = useState([]);
@@ -106,6 +109,7 @@ export function FlowSheet({ flow, onClose }) {
             date: kind === '일정' ? ((chipped && chipped.date) || date || clock.ymd) : (date || undefined),
             due: kind === '할 일' ? ((chipped && chipped.date) || date || undefined) : undefined,
             eventKind,
+            ...(kind === '일정' && repeat ? { repeat } : {}),
             time: chipped && chipped.time ? chipped.time : (chipped && chipped.timeOff ? '' : time),
             period: chipped && (chipped.period || chipped.time) ? chipped.period : period,
         }, new Date());
@@ -173,6 +177,18 @@ export function FlowSheet({ flow, onClose }) {
                             onToggleOff={(id) => setChipOff((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))}
                             onToggleAmpm={(id) => setAmpmFlip((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))}
                         />
+                        {kind === '일정' && flow.id !== 'minutes' && (() => {
+                            const from = (chipRead?.date && !chipOff.includes('date') ? chipRead.date : '') || date || clock.ymd;
+                            const days = repeat ? repeatDates(from, repeat, { events: joined(data, 'events') }) : [];
+                            return (
+                                <div className="flow-repeat" data-help="repeat">
+                                    <div role="group" aria-label="반복" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                                        {REPEAT_CHOICES.map(([id, label]) => <Btn key={label} className={repeat === id ? 'chip on' : 'chip'} aria-pressed={repeat === id ? 'true' : 'false'} data-repeat={id || 'once'} onClick={() => setRepeat(id)}>{label}</Btn>)}
+                                    </div>
+                                    {repeat && <p className="muted" role="status" style={{ margin: '6px 0 0' }}>{formatKoDate(from)}부터 {formatKoDate(days[days.length - 1])}까지 {days.length}번. 쉬는 날은 빼요.</p>}
+                                </div>
+                            );
+                        })()}
                         {linkHits.length > 0 && (
                             <div className="link-chips" role="group" aria-label="함께 연결할 학생" data-flow-links="1">
                                 <span className="muted" style={{ fontSize: 13 }}>함께</span>
